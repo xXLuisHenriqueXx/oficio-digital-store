@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  AWAITING_PAYMENT
+  PAID
+  FAILED
+  CANCELED
+}
+
+enum PaymentMethod {
+  PIX
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  title       String
+  subtitle    String
+  description String
+  category    String
+  creatorName String   @map("creator_name")
+  format      String
+  priceCents  Int      @map("price_cents")
+  coverColor  String   @map("cover_color")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  orders Order[]
+
+  @@map("products")
+}
+
+model Order {
+  id               String      @id @default(uuid())
+  code             String      @unique
+  productId        String      @map("product_id")
+  customerName     String      @map("customer_name")
+  customerEmail    String      @map("customer_email")
+  customerDocument String      @map("customer_document")
+  customerPhone    String      @map("customer_phone")
+  affiliateCode    String?     @map("affiliate_code")
+  amountCents      Int         @map("amount_cents")
+  status           OrderStatus @default(PENDING)
+  deliveryToken    String?     @map("delivery_token")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  product  Product   @relation(fields: [productId], references: [id])
+  payments Payment[]
+
+  @@index([productId])
+  @@index([status])
+  @@map("orders")
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  orderId        String        @map("order_id")
+  gateway        String
+  externalId     String?       @map("external_id")
+  method         PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  idempotencyKey String        @unique @map("idempotency_key")
+  paymentPayload Json?         @map("payment_payload")
+  failureReason  String?       @map("failure_reason")
+  paidAt         DateTime?     @map("paid_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([externalId])
+  @@map("payments")
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid())
+  gateway     String
+  eventId     String   @unique @map("event_id")
+  eventType   String   @map("event_type")
+  payload     Json
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("webhook_events")
+}
