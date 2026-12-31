@@ -92,7 +92,7 @@ function ProductDetailRoute() {
         <Skeleton className="h-4 w-56" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-5">
-            <Skeleton className="aspect-[16/9] w-full rounded-lg" />
+            <Skeleton className="aspect-video w-full rounded-lg" />
             <Skeleton className="h-7 w-2/3" />
             <Skeleton className="h-40 w-full rounded-lg" />
           </div>
