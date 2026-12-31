@@ -1,11 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { env } from '../config/env';
+import { logger } from '../config/logger';
 import { AppError } from '../errors/AppError';
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
@@ -33,9 +33,7 @@ export function errorHandler(
     return;
   }
 
-  if (env.NODE_ENV !== 'production') {
-    console.error(err);
-  }
+  logger.error({ err, requestId: req.requestId }, 'Erro interno não tratado');
 
   res.status(500).json({
     error: {
