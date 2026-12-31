@@ -58,6 +58,23 @@ const products = [
   },
 ];
 
+const affiliates = [
+  {
+    code: 'PARCEIRO10',
+    name: 'Beatriz Alencar',
+    email: 'beatriz@parceiros.oficiodigital.local',
+    commissionBps: 1000,
+    active: true,
+  },
+  {
+    code: 'CRIADOR15',
+    name: 'Thiago Medeiros',
+    email: 'thiago@criadores.oficiodigital.local',
+    commissionBps: 1500,
+    active: true,
+  },
+];
+
 async function main() {
   for (const product of products) {
     await prisma.product.upsert({
@@ -77,7 +94,22 @@ async function main() {
     });
   }
 
-  console.log(`Seed concluído: ${products.length} produtos sincronizados.`);
+  for (const affiliate of affiliates) {
+    await prisma.affiliate.upsert({
+      where: { code: affiliate.code },
+      update: {
+        name: affiliate.name,
+        email: affiliate.email,
+        commissionBps: affiliate.commissionBps,
+        active: affiliate.active,
+      },
+      create: affiliate,
+    });
+  }
+
+  console.log(
+    `Seed concluído: ${products.length} produtos e ${affiliates.length} afiliados sincronizados.`,
+  );
 }
 
 main()

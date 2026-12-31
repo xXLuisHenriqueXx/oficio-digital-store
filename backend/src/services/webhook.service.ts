@@ -3,12 +3,14 @@ import type { OrderStatus, PaymentStatus } from '@prisma/client';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { prisma } from '../config/prisma';
+import { calculateCommissionCents } from '../domain/commission';
 import { signWebhookPayload, verifyWebhookSignature } from '../domain/hmac';
 import {
   assertOrderTransition,
   assertPaymentTransition,
   isTerminalOrderStatus,
 } from '../domain/orderStateMachine';
+import { isPixExpired } from '../domain/pixExpiration';
 import { AppError } from '../errors/AppError';
 
 export const paymentWebhookSchema = z.object({
@@ -28,6 +30,8 @@ const EVENT_TRANSITION_MAP: Record<
   'payment.failed': { paymentStatus: 'FAILED', orderStatus: 'FAILED' },
   'payment.canceled': { paymentStatus: 'CANCELED', orderStatus: 'CANCELED' },
 };
+
+const PIX_EXPIRED_REASON = 'Cobrança Pix expirada';
 
 export interface ProcessWebhookInput {
   rawBody: string | Buffer;
@@ -53,7 +57,13 @@ export async function processPaymentWebhook(input: ProcessWebhookInput) {
 
     const payment = await tx.payment.findFirst({
       where: { externalId: parsed.externalId },
-      include: { order: true },
+      include: {
+        order: {
+          include: {
+            affiliate: true,
+          },
+        },
+      },
     });
 
     if (!payment) {
@@ -69,7 +79,54 @@ export async function processPaymentWebhook(input: ProcessWebhookInput) {
       },
     });
 
+    await tx.orderEvent.create({
+      data: {
+        orderId: payment.order.id,
+        type: 'WEBHOOK_RECEIVED',
+        metadata: {
+          eventId: parsed.eventId,
+          eventType: parsed.eventType,
+          externalId: parsed.externalId,
+        },
+      },
+    });
+
     if (isTerminalOrderStatus(payment.order.status)) {
+      return { received: true, duplicated: false };
+    }
+
+    if (
+      parsed.eventType === 'payment.succeeded' &&
+      payment.method === 'PIX' &&
+      isPixExpired(payment.paymentPayload)
+    ) {
+      assertPaymentTransition(payment.status, 'FAILED');
+      assertOrderTransition(payment.order.status, 'FAILED');
+
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: 'FAILED',
+          failureReason: PIX_EXPIRED_REASON,
+        },
+      });
+
+      await tx.order.update({
+        where: { id: payment.order.id },
+        data: { status: 'FAILED' },
+      });
+
+      await tx.orderEvent.create({
+        data: {
+          orderId: payment.order.id,
+          type: 'PAYMENT_FAILED',
+          metadata: {
+            paymentId: payment.id,
+            reason: PIX_EXPIRED_REASON,
+          },
+        },
+      });
+
       return { received: true, duplicated: false };
     }
 
@@ -77,15 +134,17 @@ export async function processPaymentWebhook(input: ProcessWebhookInput) {
     assertPaymentTransition(payment.status, target.paymentStatus);
     assertOrderTransition(payment.order.status, target.orderStatus);
 
+    const failureReason =
+      target.paymentStatus === 'FAILED'
+        ? (parsed.failureReason ?? 'Pagamento recusado pelo gateway.')
+        : payment.failureReason;
+
     await tx.payment.update({
       where: { id: payment.id },
       data: {
         status: target.paymentStatus,
         paidAt: target.paymentStatus === 'SUCCEEDED' ? new Date() : payment.paidAt,
-        failureReason:
-          target.paymentStatus === 'FAILED'
-            ? (parsed.failureReason ?? 'Pagamento recusado pelo gateway.')
-            : payment.failureReason,
+        failureReason,
       },
     });
 
@@ -99,6 +158,56 @@ export async function processPaymentWebhook(input: ProcessWebhookInput) {
             : payment.order.deliveryToken,
       },
     });
+
+    if (parsed.eventType === 'payment.succeeded') {
+      await tx.orderEvent.create({
+        data: {
+          orderId: payment.order.id,
+          type: 'PAYMENT_SUCCEEDED',
+          metadata: {
+            paymentId: payment.id,
+            method: payment.method,
+          },
+        },
+      });
+
+      if (payment.order.affiliateId && payment.order.affiliate) {
+        await tx.affiliateCommission.create({
+          data: {
+            orderId: payment.order.id,
+            affiliateId: payment.order.affiliateId,
+            amountCents: calculateCommissionCents(
+              payment.order.amountCents,
+              payment.order.affiliate.commissionBps,
+            ),
+            commissionBps: payment.order.affiliate.commissionBps,
+            status: 'CONFIRMED',
+          },
+        });
+      }
+    } else if (parsed.eventType === 'payment.failed') {
+      await tx.orderEvent.create({
+        data: {
+          orderId: payment.order.id,
+          type: 'PAYMENT_FAILED',
+          metadata: {
+            paymentId: payment.id,
+            reason: failureReason,
+          },
+        },
+      });
+    } else {
+      await tx.orderEvent.create({
+        data: {
+          orderId: payment.order.id,
+          type: 'ORDER_CANCELED',
+          metadata: {
+            paymentId: payment.id,
+            source: 'webhook',
+          },
+        },
+      });
+    }
 
     return { received: true, duplicated: false };
   });

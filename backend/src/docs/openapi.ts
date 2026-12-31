@@ -2,9 +2,9 @@ export const openApiSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Ofício Digital API',
-    version: '1.0.0',
+    version: '1.1.0',
     description:
-      'API da loja Ofício Digital para catálogo de produtos digitais, pedidos, pagamentos com idempotência e webhooks assinados.',
+      'API da loja Ofício Digital para catálogo de produtos digitais, pedidos com afiliados e trilha de eventos, pagamentos com idempotência, webhooks assinados e entrega digital. Todas as respostas incluem o header X-Request-Id para rastreabilidade.',
   },
   servers: [
     {
@@ -83,6 +83,35 @@ export const openApiSpec = {
           updatedAt: { type: 'string', format: 'date-time' },
         },
       },
+      OrderEvent: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          orderId: { type: 'string', format: 'uuid' },
+          type: {
+            type: 'string',
+            enum: [
+              'ORDER_CREATED',
+              'PAYMENT_INITIATED',
+              'WEBHOOK_RECEIVED',
+              'PAYMENT_SUCCEEDED',
+              'PAYMENT_FAILED',
+              'ORDER_CANCELED',
+              'DELIVERY_ACCESSED',
+            ],
+          },
+          metadata: { type: 'object', nullable: true },
+          createdAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      AffiliateSummary: {
+        type: 'object',
+        nullable: true,
+        properties: {
+          code: { type: 'string', example: 'PARCEIRO10' },
+          name: { type: 'string', example: 'Beatriz Alencar' },
+        },
+      },
       Order: {
         type: 'object',
         properties: {
@@ -93,7 +122,8 @@ export const openApiSpec = {
           customerEmail: { type: 'string', format: 'email', example: 'lucas@exemplo.com' },
           customerDocument: { type: 'string', example: '***.982.247-**' },
           customerPhone: { type: 'string', example: '11987654321' },
-          affiliateCode: { type: 'string', nullable: true, example: 'CRIADOR10' },
+          affiliateCode: { type: 'string', nullable: true, example: 'PARCEIRO10' },
+          affiliateId: { type: 'string', format: 'uuid', nullable: true },
           amountCents: { type: 'integer', example: 4900 },
           status: {
             type: 'string',
@@ -110,9 +140,14 @@ export const openApiSpec = {
           {
             type: 'object',
             properties: {
+              affiliate: { $ref: '#/components/schemas/AffiliateSummary' },
               payments: {
                 type: 'array',
                 items: { $ref: '#/components/schemas/Payment' },
+              },
+              events: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/OrderEvent' },
               },
               delivery: {
                 type: 'object',
@@ -120,6 +155,7 @@ export const openApiSpec = {
                 properties: {
                   deliveryToken: { type: 'string' },
                   accessUrl: { type: 'string', format: 'uri' },
+                  downloadUrl: { type: 'string', example: '/api/orders/OF-7K2M9P/delivery' },
                   instructions: { type: 'string' },
                 },
               },
@@ -230,7 +266,7 @@ export const openApiSpec = {
                 customerEmail: 'lucas@exemplo.com',
                 customerDocument: '529.982.247-25',
                 customerPhone: '11987654321',
-                affiliateCode: 'CRIADOR10',
+                affiliateCode: 'PARCEIRO10',
               },
             },
           },
@@ -238,6 +274,12 @@ export const openApiSpec = {
         responses: {
           '201': {
             description: 'Pedido criado',
+            headers: {
+              'X-Request-Id': {
+                description: 'Identificador de rastreabilidade da requisição',
+                schema: { type: 'string' },
+              },
+            },
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/Order' },
@@ -245,7 +287,7 @@ export const openApiSpec = {
             },
           },
           '400': {
-            description: 'Dados inválidos (incluindo CPF inválido)',
+            description: 'Dados inválidos (incluindo CPF inválido ou INVALID_AFFILIATE_CODE)',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/ErrorResponse' },
@@ -338,6 +380,69 @@ export const openApiSpec = {
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/OrderDetail' },
+              },
+            },
+          },
+          '404': {
+            description: 'Pedido não encontrado',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/orders/{code}/delivery': {
+      get: {
+        tags: ['Orders'],
+        summary: 'Baixar comprovante e acesso digital do pedido pago',
+        parameters: [
+          {
+            name: 'code',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+            example: 'OF-7K2M9P',
+          },
+          {
+            name: 'x-delivery-token',
+            in: 'header',
+            required: false,
+            schema: { type: 'string' },
+            description: 'Token de entrega retornado após confirmação do pagamento.',
+          },
+          {
+            name: 'token',
+            in: 'query',
+            required: false,
+            schema: { type: 'string' },
+            description: 'Alternativa ao header x-delivery-token.',
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'Arquivo texto UTF-8 com resumo e instruções de acesso',
+            headers: {
+              'Content-Disposition': {
+                schema: { type: 'string', example: 'attachment; filename="acesso-OF-7K2M9P.txt"' },
+              },
+              'X-Request-Id': {
+                schema: { type: 'string' },
+              },
+            },
+            content: {
+              'text/plain': {
+                schema: { type: 'string' },
+              },
+            },
+          },
+          '403': {
+            description: 'Pedido ainda não pago ou token inválido (DELIVERY_ACCESS_DENIED)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
               },
             },
           },
