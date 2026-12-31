@@ -13,7 +13,7 @@ const app = express();
 app.use(requestIdMiddleware);
 app.use(httpLogger);
 app.use(helmet());
-app.use(cors({ origin: env.FRONTEND_URL }));
+app.use(cors({ origin: env.FRONTEND_ORIGINS }));
 app.use(
   express.json({
     verify: (req, _res, buf) => {

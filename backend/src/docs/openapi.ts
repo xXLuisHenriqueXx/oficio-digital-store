@@ -1,3 +1,5 @@
+import { env } from '../config/env';
+
 export const openApiSpec = {
   openapi: '3.0.3',
   info: {
@@ -8,8 +10,8 @@ export const openApiSpec = {
   },
   servers: [
     {
-      url: 'http://localhost:3333',
-      description: 'Desenvolvimento local',
+      url: `http://localhost:${env.PORT}`,
+      description: 'Servidor local',
     },
   ],
   tags: [

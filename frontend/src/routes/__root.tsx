@@ -11,15 +11,6 @@ function RootLayout() {
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <Outlet />
       </main>
-
-      <footer className="border-t border-border bg-card mt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">
-            Ofício Digital · Marketplace de produtos digitais independentes
-          </p>
-          <p>Pagamentos via Pix e cartão com entrega digital imediata.</p>
-        </div>
-      </footer>
     </div>
   );
 }
