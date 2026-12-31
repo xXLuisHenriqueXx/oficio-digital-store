@@ -1,82 +1,100 @@
-import { CheckCircle2, Download } from 'lucide-react';
-import type { OrderDetail } from '@/api/endpoints';
+import { AlertCircle, CheckCircle2, Download, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { ApiError } from '@/api/client';
+import { downloadOrderDelivery, type OrderDetail } from '@/api/endpoints';
 import { CopyableField } from '@/components/common/CopyableField';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { formatBrl, formatDateTime } from '@/utils/format';
-
-function downloadDigitalReceipt(order: OrderDetail) {
-  if (!order.delivery) return;
-
-  const lines = [
-    'OFÍCIO DIGITAL — COMPROVANTE DE ACESSO DIGITAL',
-    '==============================================',
-    '',
-    `Pedido: ${order.code}`,
-    `Produto: ${order.product.title}`,
-    `Produtor: ${order.product.creatorName}`,
-    `Formato: ${order.product.format}`,
-    `Valor pago: ${formatBrl(order.amountCents)}`,
-    `Comprador: ${order.customerName} (${order.customerEmail})`,
-    '',
-    `Token de acesso: ${order.delivery.deliveryToken}`,
-    `Link simulado: ${order.delivery.accessUrl}`,
-    '',
-    order.delivery.instructions,
-  ];
-
-  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `oficio-digital-${order.code}.txt`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
-}
+import { formatDateTime } from '@/utils/format';
 
 interface DeliveryAccessCardProps {
   order: OrderDetail;
   paidAt?: string | null;
+  onDownloaded?: () => Promise<void> | void;
 }
 
-export function DeliveryAccessCard({ order, paidAt }: DeliveryAccessCardProps) {
+export function DeliveryAccessCard({ order, paidAt, onDownloaded }: DeliveryAccessCardProps) {
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
   if (order.status !== 'PAID' || !order.delivery) {
     return null;
   }
 
+  const delivery = order.delivery;
+
+  async function handleDownload() {
+    if (downloading) return;
+    setDownloadError(null);
+    setDownloading(true);
+
+    try {
+      const { blob, filename } = await downloadOrderDelivery(order.code, delivery.deliveryToken);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+
+      await onDownloaded?.();
+    } catch (err) {
+      setDownloadError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível baixar o comprovante de acesso agora.',
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
-    <Card className="border-emerald-200 bg-emerald-50/50">
-      <CardContent className="p-5 sm:p-6 space-y-5">
+    <Card className="border-green-200 bg-green-50/60">
+      <CardContent className="p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="w-5 h-5 text-primary mt-0.5 shrink-0" strokeWidth={1.5} />
+          <CheckCircle2 className="w-5 h-5 text-[#16A34A] mt-0.5 shrink-0" strokeWidth={1.75} />
           <div className="space-y-1">
-            <h2 className="text-base font-medium text-foreground">Acesso ao produto liberado</h2>
+            <h2 className="text-base font-semibold text-foreground">Acesso ao produto liberado</h2>
             <p className="text-sm text-muted-foreground">
-              Pagamento confirmado{paidAt ? ` em ${formatDateTime(paidAt)}` : ''}. Seu token
-              exclusivo de entrega já está disponível abaixo.
+              Pagamento confirmado{paidAt ? ` em ${formatDateTime(paidAt)}` : ''}. Baixe o
+              comprovante ou copie seu token exclusivo abaixo.
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-4 space-y-4">
+        <div className="rounded-lg border border-border bg-card p-4 space-y-4">
           <CopyableField
             id="delivery-token"
             label="Token de acesso digital"
-            value={order.delivery.deliveryToken}
+            value={delivery.deliveryToken}
             copyLabel="Copiar token"
             buttonVariant="outline"
           />
 
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {order.delivery.instructions}
-          </p>
+          {downloadError && (
+            <Alert variant="destructive">
+              <AlertCircle className="text-red-700" strokeWidth={1.5} />
+              <AlertDescription>{downloadError}</AlertDescription>
+            </Alert>
+          )}
 
           <div>
-            <Button type="button" onClick={() => downloadDigitalReceipt(order)}>
-              <Download className="w-4 h-4" strokeWidth={1.5} />
-              Baixar comprovante e acesso (.txt)
+            <Button type="button" variant="success" disabled={downloading} onClick={handleDownload}>
+              {downloading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                  Baixando arquivo...
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4" strokeWidth={1.5} />
+                  Baixar comprovante e acesso (.txt)
+                </>
+              )}
             </Button>
           </div>
         </div>

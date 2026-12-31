@@ -61,7 +61,7 @@ export function RetryPaymentCard({
               <AlertTitle>Pagamento não concluído</AlertTitle>
               <AlertDescription>
                 {failureReason ??
-                  'A tentativa anterior foi recusada. Você pode tentar novamente com Pix ou cartão.'}
+                  'A tentativa anterior não foi aprovada. Escolha abaixo como prefere pagar novamente.'}
               </AlertDescription>
             </div>
           </Alert>
@@ -69,7 +69,7 @@ export function RetryPaymentCard({
 
         <form onSubmit={handleSubmit} noValidate className="space-y-5">
           <div className="space-y-1">
-            <h2 className="text-base font-medium text-foreground">
+            <h2 className="text-base font-semibold text-foreground">
               {isFailed ? 'Tentar pagar novamente' : 'Iniciar pagamento'}
             </h2>
             <p className="text-xs text-muted-foreground">

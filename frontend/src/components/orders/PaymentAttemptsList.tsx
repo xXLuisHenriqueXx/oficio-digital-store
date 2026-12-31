@@ -10,14 +10,14 @@ interface PaymentAttemptsListProps {
 export function PaymentAttemptsList({ payments }: PaymentAttemptsListProps) {
   return (
     <Card>
-      <CardHeader className="pb-4">
+      <CardHeader className="pb-3">
         <CardTitle className="text-sm">Tentativas de pagamento</CardTitle>
       </CardHeader>
       <CardContent>
         {payments.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma cobrança registrada até o momento.</p>
         ) : (
-          <ul className="divide-y divide-[#F0EDE6]">
+          <ul className="divide-y divide-border">
             {payments.map((payment) => (
               <li
                 key={payment.id}
@@ -30,7 +30,7 @@ export function PaymentAttemptsList({ payments }: PaymentAttemptsListProps) {
                     </span>
                     <PaymentStatusBadge status={payment.status} />
                   </div>
-                  <p className="text-xs text-[#71717A] tabular-nums">
+                  <p className="text-xs text-muted-foreground tabular-nums">
                     Criado em {formatDateTime(payment.createdAt)}
                     {payment.paidAt ? ` · Confirmado em ${formatDateTime(payment.paidAt)}` : ''}
                   </p>
@@ -39,7 +39,7 @@ export function PaymentAttemptsList({ payments }: PaymentAttemptsListProps) {
                   )}
                 </div>
 
-                <div className="text-xs text-[#71717A] font-mono">
+                <div className="text-xs text-muted-foreground font-mono">
                   {payment.externalId ?? payment.gateway}
                 </div>
               </li>

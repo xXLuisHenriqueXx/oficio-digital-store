@@ -1,5 +1,6 @@
 import { FlaskConical, Loader2 } from 'lucide-react';
 import type { WebhookSimulateOutcome } from '@/api/endpoints';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -15,24 +16,31 @@ export function WebhookSimulatorCard({
   const isBusy = busyOutcome !== null;
 
   return (
-    <Card className="border-[#D4CFC4] bg-[#F5F3EE]">
-      <CardContent className="p-5 sm:p-6 space-y-4">
-        <div className="flex items-start gap-3">
-          <FlaskConical className="w-5 h-5 text-foreground mt-0.5 shrink-0" strokeWidth={1.5} />
-          <div className="space-y-1">
-            <h2 className="text-sm font-medium text-foreground">
-              Ambiente de Testes — Simular retorno do gateway
-            </h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Cada botão abaixo assina um evento com HMAC-SHA256 e executa o mesmo pipeline real de
-              webhook e máquina de estados no backend.
-            </p>
+    <Card className="border-dashed border-[#CBD5E1] bg-[#F8FAFC]">
+      <CardContent className="p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <FlaskConical
+              className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0"
+              strokeWidth={1.5}
+            />
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-foreground">
+                Simular retorno do gateway de pagamento
+              </h2>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Dispara um evento de webhook assinado com HMAC-SHA256 diretamente no backend para
+                testar a atualização de status e liberação do acesso.
+              </p>
+            </div>
           </div>
+          <Badge variant="neutral">Sandbox / Testes</Badge>
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
+            variant="success"
             size="sm"
             disabled={isBusy}
             onClick={() => onSimulate('succeeded')}
@@ -62,7 +70,6 @@ export function WebhookSimulatorCard({
             size="sm"
             disabled={isBusy}
             onClick={() => onSimulate('canceled')}
-            className="border-[#D4CFC4]"
           >
             {busyOutcome === 'canceled' && (
               <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />

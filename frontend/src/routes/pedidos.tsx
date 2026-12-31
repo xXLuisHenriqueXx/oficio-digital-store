@@ -1,25 +1,19 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '@/api/client';
 import { listOrders, type OrderListResponse, type OrderStatus } from '@/api/endpoints';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { PageHeader } from '@/components/common/PageHeader';
-import { OrderLookupBar } from '@/components/orders/OrderLookupBar';
 import { OrdersList } from '@/components/orders/OrdersList';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
 const VALID_STATUSES: readonly OrderStatus[] = [
   'PENDING',
@@ -29,15 +23,12 @@ const VALID_STATUSES: readonly OrderStatus[] = [
   'CANCELED',
 ];
 
-const ALL_STATUS_VALUE = 'ALL';
-
-const STATUS_OPTIONS: Array<{ value: typeof ALL_STATUS_VALUE | OrderStatus; label: string }> = [
-  { value: ALL_STATUS_VALUE, label: 'Todos os status' },
-  { value: 'PENDING', label: 'Pendente' },
-  { value: 'AWAITING_PAYMENT', label: 'Aguardando pagamento' },
-  { value: 'PAID', label: 'Pago' },
-  { value: 'FAILED', label: 'Falha no pagamento' },
-  { value: 'CANCELED', label: 'Cancelado' },
+const STATUS_TABS: Array<{ value: OrderStatus | 'ALL'; label: string }> = [
+  { value: 'ALL', label: 'Todos' },
+  { value: 'AWAITING_PAYMENT', label: 'Aguardando' },
+  { value: 'PAID', label: 'Pagos' },
+  { value: 'FAILED', label: 'Falhos' },
+  { value: 'CANCELED', label: 'Cancelados' },
 ];
 
 interface OrdersSearch {
@@ -74,10 +65,9 @@ function OrdersRoute() {
   const search = Route.useSearch();
   const navigate = useNavigate();
 
+  const [lookupCode, setLookupCode] = useState('');
+  const [lookupError, setLookupError] = useState<string | null>(null);
   const [emailFilter, setEmailFilter] = useState(search.email ?? '');
-  const [statusFilter, setStatusFilter] = useState<typeof ALL_STATUS_VALUE | OrderStatus>(
-    search.status ?? ALL_STATUS_VALUE,
-  );
 
   const [result, setResult] = useState<OrderListResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -85,8 +75,7 @@ function OrdersRoute() {
 
   useEffect(() => {
     setEmailFilter(search.email ?? '');
-    setStatusFilter(search.status ?? ALL_STATUS_VALUE);
-  }, [search.email, search.status]);
+  }, [search.email]);
 
   const loadOrders = useCallback(
     async (signal?: AbortSignal) => {
@@ -122,7 +111,31 @@ function OrdersRoute() {
     return () => controller.abort();
   }, [loadOrders]);
 
-  function handleFilterSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleLookupSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalized = lookupCode.trim().toUpperCase();
+
+    if (!normalized) {
+      setLookupError('Digite o código do pedido (ex.: OF-7K2M9P).');
+      return;
+    }
+
+    setLookupError(null);
+    void navigate({ to: '/pedido/$code', params: { code: normalized } });
+  }
+
+  function handleSelectStatus(nextStatus: OrderStatus | 'ALL') {
+    void navigate({
+      to: '/pedidos',
+      search: {
+        page: 1,
+        ...(nextStatus !== 'ALL' ? { status: nextStatus } : {}),
+        ...(search.email ? { email: search.email } : {}),
+      },
+    });
+  }
+
+  function handleEmailFilterSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedEmail = emailFilter.trim();
 
@@ -130,7 +143,7 @@ function OrdersRoute() {
       to: '/pedidos',
       search: {
         page: 1,
-        ...(statusFilter !== ALL_STATUS_VALUE ? { status: statusFilter } : {}),
+        ...(search.status ? { status: search.status } : {}),
         ...(trimmedEmail ? { email: trimmedEmail } : {}),
       },
     });
@@ -138,7 +151,6 @@ function OrdersRoute() {
 
   function handleResetFilters() {
     setEmailFilter('');
-    setStatusFilter(ALL_STATUS_VALUE);
     void navigate({
       to: '/pedidos',
       search: { page: 1 },
@@ -156,135 +168,170 @@ function OrdersRoute() {
     });
   }
 
+  const activeStatus: OrderStatus | 'ALL' = search.status ?? 'ALL';
   const hasActiveFilters = Boolean(search.status || search.email);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
-        title="Meus pedidos"
-        subtitle="Consulte um pedido diretamente pelo código ou filtre o histórico de compras registradas."
+        title="Pedidos"
+        subtitle="Consulte um pedido pelo código ou filtre o histórico de compras."
       />
 
-      <OrderLookupBar
-        onLookup={(code) => {
-          void navigate({ to: '/pedido/$code', params: { code } });
-        }}
-      />
-
-      <section className="space-y-4">
-        <Card>
-          <CardContent className="p-4 sm:p-5">
-            <form
-              onSubmit={handleFilterSubmit}
-              className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
-            >
-              <div className="sm:col-span-5 space-y-1.5">
-                <Label htmlFor="filter-email" className="text-xs text-muted-foreground">
-                  Filtrar por e-mail
-                </Label>
+      <Card>
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <form onSubmit={handleLookupSubmit} noValidate className="space-y-1.5">
+            <Label htmlFor="order-code-lookup" className="text-xs text-muted-foreground">
+              Consultar pedido por código
+            </Label>
+            <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-start">
+              <div className="flex-1 space-y-1">
                 <Input
-                  id="filter-email"
-                  type="email"
-                  placeholder="comprador@exemplo.com"
-                  value={emailFilter}
-                  onChange={(e) => setEmailFilter(e.target.value)}
+                  id="order-code-lookup"
+                  type="text"
+                  placeholder="Ex.: OF-7K2M9P"
+                  value={lookupCode}
+                  onChange={(e) => {
+                    setLookupCode(e.target.value.toUpperCase());
+                    if (lookupError) setLookupError(null);
+                  }}
+                  aria-invalid={Boolean(lookupError)}
+                  aria-describedby={lookupError ? 'order-code-lookup-error' : undefined}
+                  className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
                 />
-              </div>
-
-              <div className="sm:col-span-4 space-y-1.5">
-                <Label htmlFor="filter-status" className="text-xs text-muted-foreground">
-                  Status
-                </Label>
-                <Select
-                  value={statusFilter}
-                  onValueChange={(value) =>
-                    setStatusFilter(value as typeof ALL_STATUS_VALUE | OrderStatus)
-                  }
-                >
-                  <SelectTrigger id="filter-status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STATUS_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="sm:col-span-3 flex items-center gap-2">
-                <Button type="submit" variant="secondary" className="flex-1">
-                  Filtrar
-                </Button>
-                {hasActiveFilters && (
-                  <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
-                    Limpar
-                  </Button>
+                {lookupError && (
+                  <p id="order-code-lookup-error" className="text-xs text-red-700">
+                    {lookupError}
+                  </p>
                 )}
               </div>
+              <Button type="submit" className="shrink-0">
+                <Search className="w-4 h-4" strokeWidth={1.5} />
+                Abrir pedido
+              </Button>
+            </div>
+          </form>
+
+          <Separator />
+
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Filtrar pedidos por status"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {STATUS_TABS.map((tab) => {
+                const isActive = activeStatus === tab.value;
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => handleSelectStatus(tab.value)}
+                    className={cn(
+                      'h-9 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer border',
+                      isActive
+                        ? 'bg-accent text-accent-foreground border-blue-200'
+                        : 'bg-card text-muted-foreground border-border hover:bg-secondary hover:text-foreground',
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <form
+              onSubmit={handleEmailFilterSubmit}
+              className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:min-w-[340px]"
+            >
+              <Label htmlFor="filter-email" className="sr-only">
+                Filtrar por e-mail
+              </Label>
+              <Input
+                id="filter-email"
+                type="email"
+                placeholder="Filtrar por e-mail..."
+                value={emailFilter}
+                onChange={(e) => setEmailFilter(e.target.value)}
+                className="flex-1"
+              />
+              <Button type="submit" variant="outline" className="shrink-0">
+                Aplicar
+              </Button>
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="shrink-0"
+                >
+                  Limpar
+                </Button>
+              )}
             </form>
+          </div>
+        </CardContent>
+      </Card>
+
+      {loading && (
+        <Card aria-label="Carregando lista de pedidos">
+          <CardContent className="p-0 divide-y divide-border">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="p-5 flex items-center justify-between gap-4">
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-3.5 w-56 bg-secondary" />
+                </div>
+                <Skeleton className="h-6 w-24" />
+              </div>
+            ))}
           </CardContent>
         </Card>
+      )}
 
-        {loading && (
-          <Card aria-label="Carregando lista de pedidos">
-            <CardContent className="p-0 divide-y divide-[#F0EDE6]">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <div key={index} className="p-5 flex items-center justify-between gap-4">
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-28" />
-                    <Skeleton className="h-3.5 w-56 bg-secondary" />
-                  </div>
-                  <Skeleton className="h-6 w-24" />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
+      {!loading && error && (
+        <ErrorState
+          title="Falha ao listar pedidos"
+          description={error}
+          onRetry={() => void loadOrders()}
+        />
+      )}
 
-        {!loading && error && (
-          <ErrorState
-            title="Falha ao listar pedidos"
-            description={error}
-            onRetry={() => void loadOrders()}
-          />
-        )}
+      {!loading && !error && result && result.data.length === 0 && (
+        <EmptyState
+          title="Nenhum pedido encontrado"
+          description={
+            hasActiveFilters
+              ? 'Nenhum pedido corresponde aos filtros informados.'
+              : 'Ainda não há pedidos registrados.'
+          }
+          action={
+            hasActiveFilters ? (
+              <Button type="button" variant="outline" onClick={handleResetFilters}>
+                Limpar filtros
+              </Button>
+            ) : (
+              <Button asChild variant="link" className="px-0">
+                <Link to="/">
+                  Explorar catálogo
+                  <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+                </Link>
+              </Button>
+            )
+          }
+        />
+      )}
 
-        {!loading && !error && result && result.data.length === 0 && (
-          <EmptyState
-            title="Nenhum pedido encontrado"
-            description={
-              hasActiveFilters
-                ? 'Nenhum pedido corresponde aos filtros informados.'
-                : 'Ainda não há pedidos registrados no sistema.'
-            }
-            action={
-              hasActiveFilters ? (
-                <Button type="button" variant="outline" onClick={handleResetFilters}>
-                  Limpar filtros
-                </Button>
-              ) : (
-                <Button asChild variant="link" className="px-0">
-                  <Link to="/">
-                    Explorar catálogo
-                    <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
-                  </Link>
-                </Button>
-              )
-            }
-          />
-        )}
-
-        {!loading && !error && result && result.data.length > 0 && (
-          <OrdersList
-            orders={result.data}
-            pagination={result.pagination}
-            onPageChange={handlePageChange}
-          />
-        )}
-      </section>
+      {!loading && !error && result && result.data.length > 0 && (
+        <OrdersList
+          orders={result.data}
+          pagination={result.pagination}
+          onPageChange={handlePageChange}
+        />
+      )}
     </div>
   );
 }
