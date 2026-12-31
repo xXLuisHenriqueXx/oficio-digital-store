@@ -14,13 +14,118 @@ export const openApiSpec = {
   ],
   tags: [
     { name: 'Health', description: 'Verificação de disponibilidade' },
+    { name: 'Auth', description: 'Autenticação JWT e conta do usuário' },
     { name: 'Products', description: 'Catálogo de produtos digitais' },
     { name: 'Orders', description: 'Pedidos e checkout' },
     { name: 'Webhooks', description: 'Recebimento de eventos de pagamento' },
     { name: 'Sandbox', description: 'Simulação de eventos em ambiente local' },
+    { name: 'Admin', description: 'Operação administrativa (RBAC ADMIN)' },
   ],
   components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
+    },
     schemas: {
+      User: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          name: { type: 'string', example: 'Lucas Andrade' },
+          email: { type: 'string', format: 'email', example: 'lucas@exemplo.com' },
+          role: { type: 'string', enum: ['CUSTOMER', 'ADMIN'] },
+          createdAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      AuthResponse: {
+        type: 'object',
+        properties: {
+          token: { type: 'string' },
+          user: { $ref: '#/components/schemas/User' },
+        },
+      },
+      AdminProduct: {
+        allOf: [
+          { $ref: '#/components/schemas/Product' },
+          {
+            type: 'object',
+            properties: {
+              paidOrdersCount: { type: 'integer', example: 3 },
+              confirmedRevenueCents: { type: 'integer', example: 14700 },
+            },
+          },
+        ],
+      },
+      AdminAffiliate: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          code: { type: 'string', example: 'PARCEIRO10' },
+          name: { type: 'string', example: 'Beatriz Alencar' },
+          email: { type: 'string', format: 'email' },
+          commissionBps: { type: 'integer', example: 1000 },
+          active: { type: 'boolean', example: true },
+          confirmedOrdersCount: { type: 'integer', example: 2 },
+          confirmedSalesCents: { type: 'integer', example: 9800 },
+          totalCommissionCents: { type: 'integer', example: 980 },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      AdminMetrics: {
+        type: 'object',
+        properties: {
+          summary: {
+            type: 'object',
+            properties: {
+              totalOrders: { type: 'integer' },
+              paidOrders: { type: 'integer' },
+              pendingOrders: { type: 'integer' },
+              failedOrders: { type: 'integer' },
+              canceledOrders: { type: 'integer' },
+              confirmedRevenueCents: { type: 'integer' },
+              averageTicketCents: { type: 'integer' },
+              conversionRate: { type: 'number', example: 66.67 },
+              totalAffiliatesCommissionCents: { type: 'integer' },
+            },
+          },
+          byPaymentMethod: {
+            type: 'object',
+            properties: {
+              PIX: {
+                type: 'object',
+                properties: {
+                  count: { type: 'integer' },
+                  revenueCents: { type: 'integer' },
+                },
+              },
+              CARD: {
+                type: 'object',
+                properties: {
+                  count: { type: 'integer' },
+                  revenueCents: { type: 'integer' },
+                },
+              },
+            },
+          },
+          topProducts: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                productId: { type: 'string', format: 'uuid' },
+                slug: { type: 'string' },
+                title: { type: 'string' },
+                paidOrdersCount: { type: 'integer' },
+                confirmedRevenueCents: { type: 'integer' },
+              },
+            },
+          },
+        },
+      },
       ErrorResponse: {
         type: 'object',
         properties: {
@@ -179,6 +284,258 @@ export const openApiSpec = {
               },
             },
           },
+        },
+      },
+    },
+    '/api/auth/register': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Criar conta de cliente',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'email', 'password'],
+                properties: {
+                  name: { type: 'string', minLength: 2 },
+                  email: { type: 'string', format: 'email' },
+                  password: { type: 'string', minLength: 8 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Conta criada com role CUSTOMER',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/AuthResponse' } },
+            },
+          },
+          '400': {
+            description: 'Dados inválidos',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } },
+            },
+          },
+          '409': {
+            description: 'E-mail já cadastrado (EMAIL_ALREADY_IN_USE)',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/auth/login': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Autenticar com e-mail e senha',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'password'],
+                properties: {
+                  email: { type: 'string', format: 'email' },
+                  password: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'Autenticado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/AuthResponse' } },
+            },
+          },
+          '401': {
+            description: 'Credenciais inválidas (INVALID_CREDENTIALS)',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/auth/me': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Consultar dados do usuário autenticado',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Perfil atual',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/User' } },
+            },
+          },
+          '401': {
+            description: 'Não autenticado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/me/orders': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Listar pedidos do usuário autenticado',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+          {
+            name: 'limit',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+          },
+          {
+            name: 'status',
+            in: 'query',
+            schema: {
+              type: 'string',
+              enum: ['PENDING', 'AWAITING_PAYMENT', 'PAID', 'FAILED', 'CANCELED'],
+            },
+          },
+        ],
+        responses: {
+          '200': { description: 'Lista paginada de pedidos do usuário' },
+          '401': {
+            description: 'Não autenticado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/products': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Listar todos os produtos com receita e pedidos pagos',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Lista completa de produtos',
+            content: {
+              'application/json': {
+                schema: { type: 'array', items: { $ref: '#/components/schemas/AdminProduct' } },
+              },
+            },
+          },
+          '401': { description: 'Não autenticado' },
+          '403': { description: 'Perfil sem permissão ADMIN' },
+        },
+      },
+      post: {
+        tags: ['Admin'],
+        summary: 'Criar produto digital',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '201': {
+            description: 'Produto criado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/Product' } },
+            },
+          },
+          '400': { description: 'Dados inválidos' },
+          '401': { description: 'Não autenticado' },
+          '403': { description: 'Perfil sem permissão ADMIN' },
+          '409': { description: 'Slug já existente' },
+        },
+      },
+    },
+    '/api/admin/products/{id}': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Atualizar parcialmente um produto (incluindo active)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'Produto atualizado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/Product' } },
+            },
+          },
+          '401': { description: 'Não autenticado' },
+          '403': { description: 'Perfil sem permissão ADMIN' },
+          '404': { description: 'Produto não encontrado' },
+          '409': { description: 'Conflito de slug' },
+        },
+      },
+    },
+    '/api/admin/metrics': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Métricas financeiras e operacionais agregadas',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Resumo financeiro, por método de pagamento e top produtos',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/AdminMetrics' } },
+            },
+          },
+          '401': { description: 'Não autenticado' },
+          '403': { description: 'Perfil sem permissão ADMIN' },
+        },
+      },
+    },
+    '/api/admin/affiliates': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Listar afiliados com métricas de vendas e comissões',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Lista de afiliados',
+            content: {
+              'application/json': {
+                schema: { type: 'array', items: { $ref: '#/components/schemas/AdminAffiliate' } },
+              },
+            },
+          },
+          '401': { description: 'Não autenticado' },
+          '403': { description: 'Perfil sem permissão ADMIN' },
+        },
+      },
+      post: {
+        tags: ['Admin'],
+        summary: 'Criar afiliado',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '201': { description: 'Afiliado criado' },
+          '400': { description: 'Dados inválidos' },
+          '401': { description: 'Não autenticado' },
+          '403': { description: 'Perfil sem permissão ADMIN' },
+          '409': { description: 'Código ou e-mail já existente' },
+        },
+      },
+    },
+    '/api/admin/affiliates/{id}': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Atualizar nome, comissão (bps) ou status ativo do afiliado',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': { description: 'Afiliado atualizado' },
+          '401': { description: 'Não autenticado' },
+          '403': { description: 'Perfil sem permissão ADMIN' },
+          '404': { description: 'Afiliado não encontrado' },
         },
       },
     },
