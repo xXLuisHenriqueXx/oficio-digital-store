@@ -57,6 +57,58 @@ const products = [
     coverColor: '#3B3A4D',
     active: true,
   },
+  {
+    slug: 'kit-wireframes-fluxos-checkout-figma',
+    title: 'Kit de Wireframes e Fluxos de Checkout no Figma',
+    subtitle: 'Telas prontas de vitrine, carrinho, Pix, cartão e acompanhamento de pedido',
+    description:
+      'Biblioteca organizada no Figma com componentes responsivos para lojas digitais e fluxos de pagamento brasileiros. Inclui estados de erro, carregamento, validação de CPF e telas de confirmação prontas para adaptar em projetos de produto.',
+    category: 'Design & Produto',
+    creatorName: 'Bianca Ferraz',
+    format: 'Arquivo Figma',
+    priceCents: 8900,
+    coverColor: '#1E3A5F',
+    active: true,
+  },
+  {
+    slug: 'checklist-pratico-seguranca-apis-nodejs',
+    title: 'Checklist Prático de Segurança para APIs Node.js',
+    subtitle: 'Revisão objetiva de autenticação, rate limit, headers, webhooks e logs',
+    description:
+      'Guia direto para revisar serviços Express e Fastify antes de ir para produção. Reúne pontos de checagem sobre validação de entrada, assinatura HMAC, proteção contra abuso de requisições, redação de dados sensíveis e controle de acesso.',
+    category: 'Engenharia de Software',
+    creatorName: 'Gustavo Peixoto',
+    format: 'PDF + Checklist',
+    priceCents: 5900,
+    coverColor: '#274C5E',
+    active: true,
+  },
+  {
+    slug: 'planilha-controle-projetos-horas-agencias',
+    title: 'Planilha de Controle de Projetos e Horas para Agências',
+    subtitle: 'Acompanhamento de margem por cliente, horas alocadas e entregas mensais',
+    description:
+      'Conjunto de planilhas editáveis para estúdios e pequenas agências acompanharem horas trabalhadas, custo real da equipe e rentabilidade por contrato. Compatível com Excel e Google Sheets, acompanhado de um exemplo preenchido.',
+    category: 'Negócios',
+    creatorName: 'Daniela Prado',
+    format: 'Planilhas editáveis',
+    priceCents: 3900,
+    coverColor: '#375A47',
+    active: true,
+  },
+  {
+    slug: 'workshop-testes-automatizados-vitest-supertest',
+    title: 'Workshop: Testes Automatizados com Vitest e Supertest',
+    subtitle: 'Testes unitários de regras de domínio e suítes de integração em banco real',
+    description:
+      'Gravação de 2h30 mostrando como estruturar testes rápidos e confiáveis em projetos TypeScript com banco PostgreSQL. Cobre organização de fixtures, limpeza isolada de dados, testes de webhooks e validação de estados críticos.',
+    category: 'Engenharia de Software',
+    creatorName: 'Rodrigo Tavares',
+    format: 'Gravação 2h30 + Código',
+    priceCents: 12900,
+    coverColor: '#334155',
+    active: true,
+  },
 ];
 
 const affiliates = [
