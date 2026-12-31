@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  AWAITING_PAYMENT
+  PAID
+  FAILED
+  CANCELED
+}
+
+enum PaymentMethod {
+  PIX
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+enum OrderEventType {
+  ORDER_CREATED
+  PAYMENT_INITIATED
+  WEBHOOK_RECEIVED
+  PAYMENT_SUCCEEDED
+  PAYMENT_FAILED
+  ORDER_CANCELED
+  DELIVERY_ACCESSED
+}
+
+enum CommissionStatus {
+  CONFIRMED
+  REVERSED
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(CUSTOMER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  orders Order[]
+
+  @@map("users")
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  title       String
+  subtitle    String
+  description String
+  category    String
+  creatorName String   @map("creator_name")
+  format      String
+  priceCents  Int      @map("price_cents")
+  coverColor  String   @map("cover_color")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  orders Order[]
+
+  @@map("products")
+}
+
+model Affiliate {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  name          String
+  email         String   @unique
+  commissionBps Int      @map("commission_bps")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  orders      Order[]
+  commissions AffiliateCommission[]
+
+  @@map("affiliates")
+}
+
+model Order {
+  id               String      @id @default(uuid())
+  code             String      @unique
+  productId        String      @map("product_id")
+  customerName     String      @map("customer_name")
+  customerEmail    String      @map("customer_email")
+  customerDocument String      @map("customer_document")
+  customerPhone    String      @map("customer_phone")
+  affiliateCode    String?     @map("affiliate_code")
+  affiliateId      String?     @map("affiliate_id")
+  userId           String?     @map("user_id")
+  amountCents      Int         @map("amount_cents")
+  status           OrderStatus @default(PENDING)
+  deliveryToken    String?     @map("delivery_token")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  product    Product              @relation(fields: [productId], references: [id])
+  affiliate  Affiliate?           @relation(fields: [affiliateId], references: [id])
+  user       User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payments   Payment[]
+  events     OrderEvent[]
+  commission AffiliateCommission?
+
+  @@index([productId])
+  @@index([affiliateId])
+  @@index([userId])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderEvent {
+  id        String         @id @default(uuid())
+  orderId   String         @map("order_id")
+  type      OrderEventType
+  metadata  Json?
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_events")
+}
+
+model AffiliateCommission {
+  id            String           @id @default(uuid())
+  orderId       String           @unique @map("order_id")
+  affiliateId   String           @map("affiliate_id")
+  amountCents   Int              @map("amount_cents")
+  commissionBps Int              @map("commission_bps")
+  status        CommissionStatus @default(CONFIRMED)
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  order     Order     @relation(fields: [orderId], references: [id])
+  affiliate Affiliate @relation(fields: [affiliateId], references: [id])
+
+  @@index([affiliateId])
+  @@map("affiliate_commissions")
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  orderId        String        @map("order_id")
+  gateway        String
+  externalId     String?       @map("external_id")
+  method         PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  idempotencyKey String        @unique @map("idempotency_key")
+  paymentPayload Json?         @map("payment_payload")
+  failureReason  String?       @map("failure_reason")
+  paidAt         DateTime?     @map("paid_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([externalId])
+  @@map("payments")
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid())
+  gateway     String
+  eventId     String   @unique @map("event_id")
+  eventType   String   @map("event_type")
+  payload     Json
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("webhook_events")
+}
