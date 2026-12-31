@@ -1,3 +1,5 @@
+import { Plus, Tag } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/ui/input';
 import {
@@ -70,6 +72,7 @@ interface CustomerDetailsFieldsProps {
   onChange: (next: CustomerDetailsState) => void;
   onBlurField: (field: keyof CustomerDetailsState) => void;
   disabled?: boolean;
+  defaultShowAffiliate?: boolean;
 }
 
 export function CustomerDetailsFields({
@@ -78,10 +81,21 @@ export function CustomerDetailsFields({
   onChange,
   onBlurField,
   disabled = false,
+  defaultShowAffiliate = false,
 }: CustomerDetailsFieldsProps) {
+  const [showAffiliate, setShowAffiliate] = useState(
+    defaultShowAffiliate || Boolean(values.affiliateCode.trim()),
+  );
+
+  useEffect(() => {
+    if (defaultShowAffiliate || values.affiliateCode.trim() || errors.affiliateCode) {
+      setShowAffiliate(true);
+    }
+  }, [defaultShowAffiliate, values.affiliateCode, errors.affiliateCode]);
+
   return (
     <fieldset className="space-y-4" disabled={disabled}>
-      <legend className="text-sm font-medium text-foreground">Dados do comprador</legend>
+      <legend className="text-sm font-semibold text-foreground">Dados do comprador</legend>
 
       <FormField id="customerName" label="Nome completo" error={errors.customerName}>
         {(a11y) => (
@@ -152,25 +166,47 @@ export function CustomerDetailsFields({
         </FormField>
       </div>
 
-      <FormField
-        id="affiliateCode"
-        label="Código de indicação"
-        optional
-        error={errors.affiliateCode}
-      >
-        {(a11y) => (
-          <Input
-            {...a11y}
-            name="affiliateCode"
-            type="text"
-            placeholder="Ex.: CRIADOR10"
-            value={values.affiliateCode}
-            onChange={(e) => onChange({ ...values, affiliateCode: e.target.value })}
-            onBlur={() => onBlurField('affiliateCode')}
-            className="font-mono placeholder:font-sans"
-          />
-        )}
-      </FormField>
+      {!showAffiliate ? (
+        <button
+          type="button"
+          onClick={() => setShowAffiliate(true)}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+          Tenho um código de indicação
+        </button>
+      ) : (
+        <div className="rounded-md border border-border bg-[#F9FAFB] p-3.5">
+          <FormField
+            id="affiliateCode"
+            label="Código de indicação"
+            optional
+            error={errors.affiliateCode}
+          >
+            {(a11y) => (
+              <div className="relative flex items-center">
+                <Tag
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 text-[#6B7280] absolute left-3 pointer-events-none"
+                  strokeWidth={1.5}
+                />
+                <Input
+                  {...a11y}
+                  name="affiliateCode"
+                  type="text"
+                  placeholder="Ex.: PARCEIRO10 ou CRIADOR15"
+                  value={values.affiliateCode}
+                  onChange={(e) =>
+                    onChange({ ...values, affiliateCode: e.target.value.toUpperCase() })
+                  }
+                  onBlur={() => onBlurField('affiliateCode')}
+                  className="pl-8 font-mono uppercase placeholder:font-sans placeholder:normal-case bg-card"
+                />
+              </div>
+            )}
+          </FormField>
+        </div>
+      )}
     </fieldset>
   );
 }

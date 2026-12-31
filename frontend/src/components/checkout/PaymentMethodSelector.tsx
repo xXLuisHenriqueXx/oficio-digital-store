@@ -1,6 +1,7 @@
 import { CreditCard, QrCode } from 'lucide-react';
 import type { CardSimulateOutcome, PayOrderInput, PaymentMethod } from '@/api/endpoints';
 import { FormField } from '@/components/common/FormField';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -106,7 +107,7 @@ export function PaymentMethodSelector({
 
   return (
     <fieldset className="space-y-4" disabled={disabled}>
-      <legend className="text-sm font-medium text-foreground">Forma de pagamento</legend>
+      <legend className="text-sm font-semibold text-foreground">Forma de pagamento</legend>
 
       <RadioGroup
         value={method}
@@ -117,24 +118,29 @@ export function PaymentMethodSelector({
         <label
           htmlFor={pixOptionId}
           className={cn(
-            'flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-colors',
+            'flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors',
             method === 'PIX'
-              ? 'border-primary bg-primary/[0.04]'
-              : 'border-border bg-card hover:border-[#CBC6BC]',
+              ? 'border-primary bg-accent/60'
+              : 'border-border bg-card hover:border-[#D1D5DB]',
           )}
         >
           <RadioGroupItem id={pixOptionId} value="PIX" className="mt-0.5" />
           <QrCode
             className={cn(
               'w-4 h-4 mt-0.5 shrink-0',
-              method === 'PIX' ? 'text-primary' : 'text-[#71717A]',
+              method === 'PIX' ? 'text-[#16A34A]' : 'text-[#6B7280]',
             )}
             strokeWidth={1.5}
           />
-          <div className="space-y-0.5">
-            <span className="block text-sm font-medium text-foreground">Pix</span>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-foreground">Pix</span>
+              <Badge variant="success" className="text-[11px] px-1.5 py-0">
+                Imediato
+              </Badge>
+            </div>
             <span className="block text-xs text-muted-foreground">
-              Código copia-e-cola de testes
+              QR Code e código copia-e-cola
             </span>
           </div>
         </label>
@@ -142,46 +148,42 @@ export function PaymentMethodSelector({
         <label
           htmlFor={cardOptionId}
           className={cn(
-            'flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-colors',
+            'flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors',
             method === 'CARD'
-              ? 'border-primary bg-primary/[0.04]'
-              : 'border-border bg-card hover:border-[#CBC6BC]',
+              ? 'border-primary bg-accent/60'
+              : 'border-border bg-card hover:border-[#D1D5DB]',
           )}
         >
           <RadioGroupItem id={cardOptionId} value="CARD" className="mt-0.5" />
           <CreditCard
             className={cn(
               'w-4 h-4 mt-0.5 shrink-0',
-              method === 'CARD' ? 'text-primary' : 'text-[#71717A]',
+              method === 'CARD' ? 'text-primary' : 'text-[#6B7280]',
             )}
             strokeWidth={1.5}
           />
-          <div className="space-y-0.5">
-            <span className="block text-sm font-medium text-foreground">Cartão (simulado)</span>
+          <div className="space-y-1">
+            <span className="block text-sm font-medium text-foreground">Cartão de crédito</span>
             <span className="block text-xs text-muted-foreground">
-              Apenas metadados fictícios
+              Dados fictícios de teste
             </span>
           </div>
         </label>
       </RadioGroup>
 
       {method === 'PIX' ? (
-        <div className="rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground leading-relaxed">
-          Ao finalizar, geraremos um código Pix copia-e-cola de testes válido por 30 minutos. Na
-          próxima tela você poderá simular a confirmação do pagamento.
+        <div className="rounded-md border border-border bg-[#F9FAFB] p-3.5 text-sm text-muted-foreground leading-relaxed">
+          O QR Code e o código Pix copia-e-cola são gerados na próxima etapa com validade de 30
+          minutos. Assim que o pagamento é confirmado, o acesso digital é liberado.
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-background p-4 space-y-4">
+        <div className="rounded-md border border-border bg-[#F9FAFB] p-4 space-y-4">
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Ambiente simulado: utilize dados fictícios. Apenas o nome do titular, a bandeira e os 4
-            últimos dígitos são enviados à API — nunca envie cartão real ou CVV.
+            Use apenas dados fictícios: somente nome do titular, bandeira e os 4 dígitos finais são
+            enviados à API. Nenhum número completo ou CVV é transmitido.
           </p>
 
-          <FormField
-            id={holderId}
-            label="Nome impresso no cartão"
-            error={errors.cardHolderName}
-          >
+          <FormField id={holderId} label="Nome impresso no cartão" error={errors.cardHolderName}>
             {(a11y) => (
               <Input
                 {...a11y}
@@ -200,7 +202,7 @@ export function PaymentMethodSelector({
               <FormField
                 id={numberId}
                 label="Número fictício ou 4 últimos dígitos"
-                hint="Somente os 4 dígitos finais serão transmitidos."
+                hint="Somente os 4 últimos dígitos serão enviados."
                 error={errors.cardNumber}
               >
                 {(a11y) => (
@@ -251,7 +253,7 @@ export function PaymentMethodSelector({
 
           <div className="space-y-1.5">
             <Label htmlFor={outcomeId} className="block">
-              Resultado simulado no gateway
+              Cenário simulado no emissor
             </Label>
             <Select
               value={card.simulateOutcome}
