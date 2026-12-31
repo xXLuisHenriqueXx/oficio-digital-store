@@ -1,10 +1,19 @@
-import { apiRequest } from './client';
+import { apiDownloadFile, apiRequest } from './client';
 
 export type OrderStatus = 'PENDING' | 'AWAITING_PAYMENT' | 'PAID' | 'FAILED' | 'CANCELED';
 export type PaymentMethod = 'PIX' | 'CARD';
 export type PaymentStatus = 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
 export type CardSimulateOutcome = 'approve' | 'decline' | 'pending';
 export type WebhookSimulateOutcome = 'succeeded' | 'failed' | 'canceled';
+
+export type OrderEventType =
+  | 'ORDER_CREATED'
+  | 'PAYMENT_INITIATED'
+  | 'WEBHOOK_RECEIVED'
+  | 'PAYMENT_SUCCEEDED'
+  | 'PAYMENT_FAILED'
+  | 'ORDER_CANCELED'
+  | 'DELIVERY_ACCESSED';
 
 export interface ProductSummary {
   id: string;
@@ -58,6 +67,19 @@ export interface Payment {
   updatedAt: string;
 }
 
+export interface OrderEvent {
+  id: string;
+  orderId: string;
+  type: OrderEventType;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface OrderAffiliate {
+  code: string;
+  name: string;
+}
+
 export interface Order {
   id: string;
   code: string;
@@ -77,11 +99,14 @@ export interface Order {
 export interface OrderDelivery {
   deliveryToken: string;
   accessUrl: string;
+  downloadUrl?: string;
   instructions: string;
 }
 
 export interface OrderDetail extends Order {
   payments: Payment[];
+  events?: OrderEvent[];
+  affiliate?: OrderAffiliate | null;
   delivery: OrderDelivery | null;
 }
 
@@ -200,5 +225,16 @@ export function simulatePaymentEvent(
       method: 'POST',
       body: input,
     },
+  );
+}
+
+export function downloadOrderDelivery(
+  code: string,
+  deliveryToken: string,
+): Promise<{ blob: Blob; filename: string }> {
+  return apiDownloadFile(
+    `/api/orders/${encodeURIComponent(code)}/delivery`,
+    { 'x-delivery-token': deliveryToken },
+    `acesso-${code}.txt`,
   );
 }

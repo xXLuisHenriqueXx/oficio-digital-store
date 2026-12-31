@@ -25,7 +25,10 @@ interface ApiErrorPayload {
   };
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3333').replace(/\/+$/, '');
+export const API_BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3333').replace(
+  /\/+$/,
+  '',
+);
 
 interface RequestOptions {
   method?: 'GET' | 'POST';
@@ -57,7 +60,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       throw err;
     }
     throw new ApiError(
-      'Não foi possível conectar à API. Verifique se o servidor está em execução e tente novamente.',
+      'Não foi possível conectar ao servidor. Verifique se a API está ativa e tente novamente.',
       0,
       'NETWORK_ERROR',
     );
@@ -85,4 +88,47 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   return parsed as T;
+}
+
+export async function apiDownloadFile(
+  path: string,
+  headers: Record<string, string>,
+  fallbackFilename: string,
+): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'GET',
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      'Não foi possível conectar ao servidor para baixar o arquivo.',
+      0,
+      'NETWORK_ERROR',
+    );
+  }
+
+  if (!response.ok) {
+    let errorBody: ApiErrorPayload['error'];
+    try {
+      const parsed = (await response.json()) as ApiErrorPayload;
+      errorBody = parsed.error;
+    } catch {
+      errorBody = undefined;
+    }
+
+    throw new ApiError(
+      errorBody?.message ?? 'Não foi possível baixar o arquivo de acesso.',
+      response.status,
+      errorBody?.code ?? 'HTTP_ERROR',
+    );
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const filename = match?.[1] ?? fallbackFilename;
+  const blob = await response.blob();
+
+  return { blob, filename };
 }
