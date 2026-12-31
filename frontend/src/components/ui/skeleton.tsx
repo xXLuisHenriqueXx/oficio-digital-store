@@ -5,7 +5,7 @@ export function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="skeleton"
-      className={cn('rounded-md bg-[#EDEAE3]', className)}
+      className={cn('rounded-md bg-[#E5E7EB]', className)}
       {...props}
     />
   );

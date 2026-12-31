@@ -3,14 +3,14 @@ import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const alertVariants = cva(
-  'relative w-full rounded-xl border px-4 py-3.5 text-sm flex items-start gap-3 [&>svg]:w-4 [&>svg]:h-4 [&>svg]:mt-0.5 [&>svg]:shrink-0',
+  'relative w-full rounded-lg border px-4 py-3 text-sm flex items-start gap-3 [&>svg]:w-4 [&>svg]:h-4 [&>svg]:mt-0.5 [&>svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'border-border bg-background text-foreground',
+        default: 'border-border bg-secondary/50 text-foreground',
         warning: 'border-amber-200 bg-amber-50 text-amber-900',
         destructive: 'border-red-200 bg-red-50 text-red-900',
-        success: 'border-emerald-200 bg-emerald-50/60 text-foreground',
+        success: 'border-green-200 bg-green-50 text-foreground',
       },
     },
     defaultVariants: {
@@ -38,7 +38,7 @@ export function AlertTitle({ className, ...props }: React.ComponentProps<'h3'>) 
   return (
     <h3
       data-slot="alert-title"
-      className={cn('font-medium leading-snug', className)}
+      className={cn('font-semibold leading-snug', className)}
       {...props}
     />
   );

@@ -10,7 +10,7 @@ interface CopyableFieldProps {
   value: string;
   copyLabel?: string;
   multiline?: boolean;
-  buttonVariant?: 'default' | 'outline';
+  buttonVariant?: 'default' | 'outline' | 'success';
 }
 
 export function CopyableField({
@@ -25,7 +25,7 @@ export function CopyableField({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={id} className="text-xs text-[#71717A] font-normal">
+      <Label htmlFor={id} className="text-xs text-muted-foreground font-medium">
         {label}
       </Label>
 
@@ -36,13 +36,9 @@ export function CopyableField({
             readOnly
             rows={3}
             value={value}
-            className="w-full rounded-xl border border-border bg-background p-3 text-xs font-mono text-foreground resize-none"
+            className="w-full rounded-md border border-border bg-[#F9FAFB] p-3 text-xs font-mono text-foreground resize-none"
           />
-          <Button
-            type="button"
-            variant={buttonVariant}
-            onClick={() => void copy(value)}
-          >
+          <Button type="button" variant={buttonVariant} onClick={() => void copy(value)}>
             {copied ? (
               <>
                 <Check className="w-4 h-4" strokeWidth={1.5} />
@@ -63,7 +59,7 @@ export function CopyableField({
             type="text"
             readOnly
             value={value}
-            className="flex-1 h-9 bg-background text-xs font-mono"
+            className="flex-1 h-9 bg-[#F9FAFB] text-xs font-mono"
           />
           <Button
             type="button"
@@ -74,7 +70,7 @@ export function CopyableField({
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-primary" strokeWidth={1.5} />
+                <Check className="w-3.5 h-3.5 text-[#16A34A]" strokeWidth={1.5} />
                 Copiado
               </>
             ) : (

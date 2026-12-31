@@ -30,7 +30,7 @@ export function FormField({
     <div className="space-y-1.5">
       <Label htmlFor={id} className="block">
         {label}
-        {optional && <span className="ml-1 font-normal text-[#71717A]">(opcional)</span>}
+        {optional && <span className="ml-1 font-normal text-muted-foreground">(opcional)</span>}
       </Label>
 
       {children({
@@ -44,7 +44,7 @@ export function FormField({
           {error}
         </p>
       ) : hint ? (
-        <p id={hintId} className="text-xs text-[#71717A]">
+        <p id={hintId} className="text-xs text-muted-foreground">
           {hint}
         </p>
       ) : null}

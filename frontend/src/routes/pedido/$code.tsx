@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { DeliveryAccessCard } from '@/components/orders/DeliveryAccessCard';
+import { OrderTimeline } from '@/components/orders/OrderTimeline';
 import { PaymentAttemptsList } from '@/components/orders/PaymentAttemptsList';
 import { PixPaymentPanel } from '@/components/orders/PixPaymentPanel';
 import { RetryPaymentCard } from '@/components/orders/RetryPaymentCard';
@@ -70,10 +71,9 @@ function CancelOrderControl({
     return (
       <Button
         type="button"
-        variant="ghost"
+        variant="destructiveOutline"
         size="sm"
         onClick={onStartConfirm}
-        className="px-0 h-auto hover:bg-transparent hover:text-red-700"
       >
         Cancelar pedido
       </Button>
@@ -82,7 +82,7 @@ function CancelOrderControl({
 
   return (
     <div className="flex flex-wrap items-center gap-2.5 text-xs">
-      <span className="text-foreground">Confirmar cancelamento deste pedido?</span>
+      <span className="text-foreground font-medium">Confirmar cancelamento deste pedido?</span>
       <Button
         type="button"
         variant="destructive"
@@ -133,7 +133,11 @@ function OrderStatusRoute() {
     }
   }
 
-  async function handleSimulate(paymentId: string, outcome: WebhookSimulateOutcome) {
+  async function handleSimulate(
+    paymentId: string,
+    outcome: WebhookSimulateOutcome,
+    customReason?: string,
+  ) {
     if (simulatingOutcome) return;
     setActionError(null);
     setSimulatingOutcome(outcome);
@@ -142,7 +146,7 @@ function OrderStatusRoute() {
       await simulatePaymentEvent(paymentId, {
         outcome,
         ...(outcome === 'failed'
-          ? { failureReason: 'Pagamento recusado via simulação de webhook.' }
+          ? { failureReason: customReason ?? 'Pagamento recusado via simulação de webhook.' }
           : {}),
       });
       await reload(true);
@@ -176,13 +180,13 @@ function OrderStatusRoute() {
     return (
       <div className="space-y-6" aria-label="Carregando pedido">
         <Skeleton className="h-4 w-44" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 space-y-6">
-            <Skeleton className="h-28 w-full rounded-2xl" />
-            <Skeleton className="h-64 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8 space-y-5">
+            <Skeleton className="h-24 w-full rounded-lg" />
+            <Skeleton className="h-64 w-full rounded-lg" />
           </div>
           <div className="lg:col-span-4">
-            <Skeleton className="h-64 w-full rounded-2xl" />
+            <Skeleton className="h-64 w-full rounded-lg" />
           </div>
         </div>
       </div>
@@ -198,7 +202,7 @@ function OrderStatusRoute() {
           <>
             <Button asChild>
               <Link to="/pedidos" search={{ page: 1 }}>
-                Consultar meus pedidos
+                Consultar pedidos
               </Link>
             </Button>
             <Button asChild variant="outline">
@@ -250,10 +254,10 @@ function OrderStatusRoute() {
         <Link
           to="/pedidos"
           search={{ page: 1 }}
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors"
         >
           <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
-          Todos os pedidos
+          Voltar para pedidos
         </Link>
 
         <Button
@@ -263,24 +267,27 @@ function OrderStatusRoute() {
           disabled={refreshing}
           onClick={() => void reload(true)}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} strokeWidth={1.5} />
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`}
+            strokeWidth={1.5}
+          />
           Atualizar status
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-8 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8 space-y-5">
           <Card>
-            <CardContent className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+            <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-xs text-[#71717A]">Pedido</p>
+                <p className="text-xs text-muted-foreground">Código do pedido</p>
                 <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="font-mono text-2xl font-medium tracking-[-0.02em] text-foreground">
+                  <h1 className="font-mono text-2xl font-semibold tracking-[-0.02em] text-foreground">
                     {order.code}
                   </h1>
                   <StatusBadge status={order.status} />
                 </div>
-                <p className="text-xs text-[#71717A] tabular-nums">
+                <p className="text-xs text-muted-foreground tabular-nums">
                   Criado em {formatDateTime(order.createdAt)}
                 </p>
               </div>
@@ -295,20 +302,38 @@ function OrderStatusRoute() {
           )}
 
           {order.status === 'PAID' && (
-            <DeliveryAccessCard order={order} paidAt={succeededPayment?.paidAt} />
+            <DeliveryAccessCard
+              order={order}
+              paidAt={succeededPayment?.paidAt}
+              onDownloaded={() => reload(true)}
+            />
           )}
 
           {(order.status === 'AWAITING_PAYMENT' || order.status === 'PENDING') &&
             latestPayment &&
             (latestPayment.method === 'PIX' && isPixPayload(latestPayment.paymentPayload) ? (
-              <PixPaymentPanel payload={latestPayment.paymentPayload} footer={cancelControl} />
+              <PixPaymentPanel
+                payload={latestPayment.paymentPayload}
+                onGenerateNewCharge={
+                  latestPayment.gateway === 'simulated-gateway'
+                    ? () =>
+                        void handleSimulate(
+                          latestPayment.id,
+                          'failed',
+                          'Cobrança Pix expirada',
+                        )
+                    : () => void reload(true)
+                }
+                regenerating={simulatingOutcome === 'failed'}
+                footer={cancelControl}
+              />
             ) : (
               <Card>
                 <CardContent className="p-5 sm:p-6 space-y-4">
                   <div className="flex items-start gap-3">
                     <CreditCard className="w-5 h-5 text-primary mt-0.5 shrink-0" strokeWidth={1.5} />
                     <div className="space-y-1">
-                      <h2 className="text-base font-medium text-foreground">
+                      <h2 className="text-base font-semibold text-foreground">
                         Pagamento com cartão em análise
                       </h2>
                       {isCardPayload(latestPayment.paymentPayload) &&
@@ -326,7 +351,7 @@ function OrderStatusRoute() {
                     {isCardPayload(latestPayment.paymentPayload) &&
                     latestPayment.paymentPayload.instructions
                       ? latestPayment.paymentPayload.instructions
-                      : 'Aguardando confirmação do gateway de pagamento.'}
+                      : 'Aguardando confirmação da operadora de pagamento.'}
                   </p>
 
                   {cancelControl && (
@@ -370,10 +395,12 @@ function OrderStatusRoute() {
             />
           )}
 
+          {order.events && order.events.length > 0 && <OrderTimeline events={order.events} />}
+
           <PaymentAttemptsList payments={order.payments} />
         </div>
 
-        <aside className="lg:col-span-4 lg:sticky lg:top-8">
+        <aside className="lg:col-span-4 lg:sticky lg:top-20">
           <OrderSummaryCard
             product={order.product}
             amountCents={order.amountCents}
@@ -383,17 +410,28 @@ function OrderStatusRoute() {
                 <Separator />
                 <dl className="space-y-1.5 text-xs text-muted-foreground">
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-[#71717A]">Comprador</dt>
+                    <dt>Comprador</dt>
                     <dd className="font-medium text-foreground text-right">{order.customerName}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-[#71717A]">E-mail</dt>
+                    <dt>E-mail</dt>
                     <dd className="text-right truncate max-w-[180px]">{order.customerEmail}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-[#71717A]">CPF</dt>
+                    <dt>CPF</dt>
                     <dd className="font-mono tabular-nums">{order.customerDocument}</dd>
                   </div>
+                  {order.affiliate && (
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-border">
+                      <dt>Indicado por</dt>
+                      <dd className="text-right font-medium text-foreground">
+                        {order.affiliate.name}{' '}
+                        <span className="font-mono text-muted-foreground">
+                          ({order.affiliate.code})
+                        </span>
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </div>
             }

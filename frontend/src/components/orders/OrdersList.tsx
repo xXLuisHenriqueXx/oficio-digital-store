@@ -44,19 +44,19 @@ export function OrdersList({ orders, pagination, onPageChange }: OrdersListProps
           <TableBody>
             {orders.map((order) => (
               <TableRow key={order.id}>
-                <TableCell className="font-mono text-xs font-medium text-foreground">
+                <TableCell className="font-mono text-xs font-semibold text-foreground">
                   {order.code}
                 </TableCell>
                 <TableCell>
                   <span className="block font-medium text-foreground line-clamp-1">
                     {order.product.title}
                   </span>
-                  <span className="block text-xs text-[#71717A]">{order.customerEmail}</span>
+                  <span className="block text-xs text-muted-foreground">{order.customerEmail}</span>
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={order.status} />
                 </TableCell>
-                <TableCell className="text-right font-medium tabular-nums text-foreground">
+                <TableCell className="text-right font-semibold tabular-nums text-foreground">
                   {formatBrl(order.amountCents)}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
@@ -66,7 +66,7 @@ export function OrdersList({ orders, pagination, onPageChange }: OrdersListProps
                   <Link
                     to="/pedido/$code"
                     params={{ code: order.code }}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-[#166534]"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-[#1D4ED8]"
                   >
                     Abrir
                     <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -81,10 +81,10 @@ export function OrdersList({ orders, pagination, onPageChange }: OrdersListProps
       <div className="md:hidden space-y-3">
         {orders.map((order) => (
           <Link key={order.id} to="/pedido/$code" params={{ code: order.code }} className="block">
-            <Card className="hover:border-[#CBC6BC] transition-colors">
+            <Card className="hover:border-[#D1D5DB] transition-colors">
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-medium text-foreground">
+                  <span className="font-mono text-xs font-semibold text-foreground">
                     {order.code}
                   </span>
                   <StatusBadge status={order.status} />
@@ -95,7 +95,7 @@ export function OrdersList({ orders, pagination, onPageChange }: OrdersListProps
                 <Separator />
                 <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
                   <span>{formatDateTime(order.createdAt)}</span>
-                  <span className="text-sm font-medium text-foreground">
+                  <span className="text-sm font-semibold text-foreground">
                     {formatBrl(order.amountCents)}
                   </span>
                 </div>

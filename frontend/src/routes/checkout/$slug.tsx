@@ -1,5 +1,12 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
-import { AlertCircle, ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Loader2,
+  ShieldCheck,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '@/api/client';
 import { createOrder, payOrder, type PaymentMethod } from '@/api/endpoints';
@@ -21,7 +28,6 @@ import {
 } from '@/components/checkout/PaymentMethodSelector';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
-import { PageHeader } from '@/components/common/PageHeader';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -65,7 +71,7 @@ function CheckoutRoute() {
     customerEmail: '',
     customerDocument: '',
     customerPhone: '',
-    affiliateCode: ref ?? '',
+    affiliateCode: ref ? ref.toUpperCase() : '',
   });
   const [customerErrors, setCustomerErrors] = useState<CustomerDetailsErrors>({});
 
@@ -80,7 +86,7 @@ function CheckoutRoute() {
 
   useEffect(() => {
     if (ref && !customer.affiliateCode) {
-      setCustomer((prev) => ({ ...prev, affiliateCode: ref }));
+      setCustomer((prev) => ({ ...prev, affiliateCode: ref.toUpperCase() }));
     }
   }, [ref, customer.affiliateCode]);
 
@@ -135,6 +141,13 @@ function CheckoutRoute() {
       });
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.code === 'INVALID_AFFILIATE_CODE') {
+          setCustomerErrors((prev) => ({
+            ...prev,
+            affiliateCode: 'Código de indicação não encontrado ou inativo.',
+          }));
+        }
+
         if (err.fields.length > 0) {
           const nextCustomerErrors: CustomerDetailsErrors = {};
           const nextCardErrors: CardFieldErrors = {};
@@ -170,9 +183,9 @@ function CheckoutRoute() {
     return (
       <div className="space-y-6" aria-label="Carregando checkout">
         <Skeleton className="h-4 w-56" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <Skeleton className="lg:col-span-7 h-[520px] rounded-2xl" />
-          <Skeleton className="lg:col-span-5 h-60 rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <Skeleton className="lg:col-span-7 h-[520px] rounded-lg" />
+          <Skeleton className="lg:col-span-5 h-60 rounded-lg" />
         </div>
       </div>
     );
@@ -207,38 +220,45 @@ function CheckoutRoute() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Finalizar pedido"
-        subtitle="Preencha seus dados e escolha como prefere testar o pagamento."
-        breadcrumb={
-          <nav
-            aria-label="Caminho de navegação"
-            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-          >
-            <Link to="/" search={refSearch} className="hover:text-foreground transition-colors">
-              Catálogo
-            </Link>
-            <span aria-hidden="true" className="text-[#A1A1AA]">
-              /
-            </span>
+      <div className="space-y-3">
+        <ol
+          aria-label="Etapas do pedido"
+          className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+        >
+          <li>
             <Link
               to="/produto/$slug"
               params={{ slug: product.slug }}
               search={refSearch}
-              className="hover:text-foreground transition-colors truncate max-w-[240px]"
+              className="hover:text-primary transition-colors"
             >
-              {product.title}
+              1. Produto
             </Link>
-            <span aria-hidden="true" className="text-[#A1A1AA]">
-              /
-            </span>
-            <span className="text-foreground">Checkout</span>
-          </nav>
-        }
-      />
+          </li>
+          <li aria-hidden="true">
+            <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF]" strokeWidth={1.5} />
+          </li>
+          <li aria-current="step" className="font-semibold text-primary">
+            2. Dados e pagamento
+          </li>
+          <li aria-hidden="true">
+            <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF]" strokeWidth={1.5} />
+          </li>
+          <li>3. Confirmação</li>
+        </ol>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <aside className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-8">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">
+            Finalizar compra
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Preencha seus dados para gerar o pagamento e liberar o acesso digital.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <aside className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20">
           <OrderSummaryCard
             product={product}
             footnote="Valor calculado exclusivamente pelo servidor no momento do pedido."
@@ -258,8 +278,8 @@ function CheckoutRoute() {
                     </AlertTitle>
                     <AlertDescription className="space-y-2">
                       <p>
-                        O pedido já foi registrado, mas a cobrança não foi concluída. Você pode
-                        tentar novamente abaixo sem duplicar o pedido ou abrir o pedido diretamente.
+                        O pedido já foi registrado, mas a cobrança não foi concluída. Tente
+                        novamente abaixo sem duplicar o pedido ou acompanhe na página do pedido.
                       </p>
                       <Link
                         to="/pedido/$code"
@@ -285,6 +305,7 @@ function CheckoutRoute() {
                   }))
                 }
                 disabled={submitting || Boolean(createdOrderCode)}
+                defaultShowAffiliate={Boolean(ref)}
               />
 
               <Separator />
@@ -313,18 +334,25 @@ function CheckoutRoute() {
                 </Alert>
               )}
 
-              <Button type="submit" size="lg" disabled={submitting} className="w-full">
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-                    Processando pedido...
-                  </>
-                ) : createdOrderCode ? (
-                  'Tentar iniciar pagamento novamente'
-                ) : (
-                  `Pagar ${formatBrl(product.priceCents)}`
-                )}
-              </Button>
+              <div className="space-y-2.5">
+                <Button type="submit" size="lg" disabled={submitting} className="w-full">
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                      Processando pedido...
+                    </>
+                  ) : createdOrderCode ? (
+                    'Tentar iniciar pagamento novamente'
+                  ) : (
+                    `Pagar ${formatBrl(product.priceCents)}`
+                  )}
+                </Button>
+
+                <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" strokeWidth={1.5} />
+                  <span>Valor confirmado no servidor · Pagamento processado com idempotência</span>
+                </p>
+              </div>
             </form>
           </CardContent>
         </Card>

@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { Product } from '@/api/endpoints';
 import { ProductCover } from '@/components/catalog/ProductCover';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { formatBrl } from '@/utils/format';
@@ -16,47 +15,49 @@ export function ProductCard({ product, affiliateRef }: ProductCardProps) {
   const search = affiliateRef ? { ref: affiliateRef } : {};
 
   return (
-    <Card className="hover:border-[#CBC6BC] transition-colors flex flex-col">
-      <CardContent className="p-5 flex-1 flex flex-col justify-between gap-5">
-        <div className="space-y-4">
-          <Link
-            to="/produto/$slug"
-            params={{ slug: product.slug }}
-            search={search}
-            className="block rounded-xl"
-          >
-            <ProductCover
-              title={product.title}
-              category={product.category}
-              creatorName={product.creatorName}
-              format={product.format}
-              coverColor={product.coverColor}
-              size="md"
-            />
-          </Link>
+    <Link
+      to="/produto/$slug"
+      params={{ slug: product.slug }}
+      search={search}
+      className="group block h-full rounded-lg"
+    >
+      <Card className="h-full flex flex-col hover:border-[#D1D5DB] hover:shadow-sm transition-colors">
+        <CardContent className="p-4 flex-1 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <ProductCover format={product.format} coverColor={product.coverColor} size="md" />
 
-          <p className="text-sm text-muted-foreground leading-relaxed">{product.subtitle}</p>
-        </div>
+            <div className="space-y-1">
+              <span className="block text-xs font-medium text-muted-foreground">
+                {product.category}
+              </span>
+              <h2 className="text-sm font-semibold text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors">
+                {product.title}
+              </h2>
+              <p className="text-xs text-[#6B7280]">Por {product.creatorName}</p>
+            </div>
+          </div>
 
-        <div className="space-y-4">
-          <Separator />
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <span className="block text-xs text-[#71717A]">Valor único</span>
-              <span className="text-lg font-medium tabular-nums text-foreground">
-                {formatBrl(product.priceCents)}
+          <div className="space-y-3">
+            <Separator />
+            <div className="flex items-end justify-between gap-2">
+              <div className="space-y-1">
+                <span className="block text-xl font-bold tabular-nums text-foreground leading-none">
+                  {formatBrl(product.priceCents)}
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#15803D]">
+                  <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  Acesso imediato
+                </span>
+              </div>
+
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-primary group-hover:text-[#1D4ED8] transition-colors">
+                Ver detalhes
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
               </span>
             </div>
-
-            <Button asChild size="default">
-              <Link to="/produto/$slug" params={{ slug: product.slug }} search={search}>
-                Ver detalhes
-                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
-              </Link>
-            </Button>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }

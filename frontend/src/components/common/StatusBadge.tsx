@@ -11,7 +11,7 @@ const ORDER_STATUS_VISUAL: Record<OrderStatus, StatusVisual> = {
   PENDING: {
     label: 'Pendente',
     variant: 'neutral',
-    dotClassName: 'bg-stone-500',
+    dotClassName: 'bg-gray-500',
   },
   AWAITING_PAYMENT: {
     label: 'Aguardando pagamento',
@@ -21,7 +21,7 @@ const ORDER_STATUS_VISUAL: Record<OrderStatus, StatusVisual> = {
   PAID: {
     label: 'Pago',
     variant: 'success',
-    dotClassName: 'bg-emerald-700',
+    dotClassName: 'bg-[#16A34A]',
   },
   FAILED: {
     label: 'Falha no pagamento',
@@ -31,7 +31,7 @@ const ORDER_STATUS_VISUAL: Record<OrderStatus, StatusVisual> = {
   CANCELED: {
     label: 'Cancelado',
     variant: 'muted',
-    dotClassName: 'bg-zinc-500',
+    dotClassName: 'bg-gray-500',
   },
 };
 
@@ -49,7 +49,7 @@ const PAYMENT_STATUS_VISUAL: Record<PaymentStatus, StatusVisual> = {
   SUCCEEDED: {
     label: 'Confirmado',
     variant: 'success',
-    dotClassName: 'bg-emerald-700',
+    dotClassName: 'bg-[#16A34A]',
   },
   FAILED: {
     label: 'Recusado',
@@ -59,7 +59,7 @@ const PAYMENT_STATUS_VISUAL: Record<PaymentStatus, StatusVisual> = {
   CANCELED: {
     label: 'Cancelado',
     variant: 'muted',
-    dotClassName: 'bg-zinc-500',
+    dotClassName: 'bg-gray-500',
   },
 };
 
@@ -76,7 +76,7 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   const visual = PAYMENT_STATUS_VISUAL[status];
   return (
-    <Badge variant={visual.variant} className="px-2">
+    <Badge variant={visual.variant}>
       <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${visual.dotClassName}`} />
       {visual.label}
     </Badge>
