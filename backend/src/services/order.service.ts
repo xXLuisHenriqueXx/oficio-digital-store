@@ -31,6 +31,7 @@ export interface CreateOrderInput {
   customerDocument: string;
   customerPhone: string;
   affiliateCode?: string;
+  userId?: string;
 }
 
 export interface ListOrdersQuery {
@@ -38,6 +39,7 @@ export interface ListOrdersQuery {
   limit: number;
   status?: OrderStatus;
   email?: string;
+  userId?: string;
 }
 
 export interface OrderDeliveryInput {
@@ -111,6 +113,7 @@ export async function createOrder(input: CreateOrderInput) {
         customerPhone: input.customerPhone.replace(/\D/g, ''),
         affiliateCode: affiliate?.code ?? null,
         affiliateId: affiliate?.id ?? null,
+        userId: input.userId ?? null,
         amountCents: product.priceCents,
         status: 'PENDING',
       },
@@ -140,6 +143,7 @@ export async function createOrder(input: CreateOrderInput) {
 export async function listOrders(query: ListOrdersQuery) {
   const where = {
     ...(query.status ? { status: query.status } : {}),
+    ...(query.userId ? { userId: query.userId } : {}),
     ...(query.email
       ? { customerEmail: { equals: query.email.toLowerCase(), mode: 'insensitive' as const } }
       : {}),

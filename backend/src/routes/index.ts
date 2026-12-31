@@ -1,6 +1,9 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { openApiSpec } from '../docs/openapi';
+import { adminRoutes } from './admin.routes';
+import { authRoutes } from './auth.routes';
+import { meRoutes } from './me.routes';
 import { orderRoutes } from './order.routes';
 import { paymentRoutes } from './payment.routes';
 import { productRoutes } from './product.routes';
@@ -29,6 +32,9 @@ routes.use(
   swaggerUi.setup(openApiSpec),
 );
 
+routes.use('/api/auth', authRoutes);
+routes.use('/api/me', meRoutes);
+routes.use('/api/admin', adminRoutes);
 routes.use('/api/products', productRoutes);
 routes.use('/api/orders', orderRoutes);
 routes.use('/api/payments', paymentRoutes);

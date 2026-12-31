@@ -1,5 +1,6 @@
 import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type UserRole } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -75,6 +76,21 @@ const affiliates = [
   },
 ];
 
+const demoUsers: Array<{ name: string; email: string; password: string; role: UserRole }> = [
+  {
+    name: 'Admin Ofício Digital',
+    email: 'admin@oficiodigital.com.br',
+    password: 'Admin@123',
+    role: 'ADMIN',
+  },
+  {
+    name: 'Cliente Demonstração',
+    email: 'cliente@oficiodigital.com.br',
+    password: 'Cliente@123',
+    role: 'CUSTOMER',
+  },
+];
+
 async function main() {
   for (const product of products) {
     await prisma.product.upsert({
@@ -107,8 +123,26 @@ async function main() {
     });
   }
 
+  for (const user of demoUsers) {
+    const passwordHash = await bcrypt.hash(user.password, 10);
+    await prisma.user.upsert({
+      where: { email: user.email },
+      update: {
+        name: user.name,
+        passwordHash,
+        role: user.role,
+      },
+      create: {
+        name: user.name,
+        email: user.email,
+        passwordHash,
+        role: user.role,
+      },
+    });
+  }
+
   console.log(
-    `Seed concluído: ${products.length} produtos e ${affiliates.length} afiliados sincronizados.`,
+    `Seed concluído: ${products.length} produtos, ${affiliates.length} afiliados e ${demoUsers.length} usuários sincronizados.`,
   );
 }
 

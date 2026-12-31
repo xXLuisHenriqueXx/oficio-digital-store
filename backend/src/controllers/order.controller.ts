@@ -55,7 +55,10 @@ const payOrderBodySchema = z.discriminatedUnion('method', [
 export async function createOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const body = createOrderSchema.parse(req.body);
-    const order = await orderService.createOrder(body);
+    const order = await orderService.createOrder({
+      ...body,
+      userId: req.user?.sub,
+    });
     res.status(201).json(order);
   } catch (err) {
     next(err);

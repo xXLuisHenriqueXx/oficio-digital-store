@@ -23,3 +23,4 @@ function createRateLimiter(maxRequestsPerMinute: number) {
 
 export const apiRateLimiter = createRateLimiter(120);
 export const sensitiveRateLimiter = createRateLimiter(30);
+export const authRateLimiter = createRateLimiter(20);

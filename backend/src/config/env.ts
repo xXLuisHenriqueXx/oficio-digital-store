@@ -8,6 +8,8 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().url('FRONTEND_URL deve ser uma URL válida'),
   PAYMENT_GATEWAY_MODE: z.string().min(1).default('simulated'),
   WEBHOOK_SECRET: z.string().min(1, 'WEBHOOK_SECRET é obrigatório'),
+  JWT_SECRET: z.string().min(16, 'JWT_SECRET deve ter ao menos 16 caracteres'),
+  JWT_EXPIRES_IN: z.string().min(1).default('7d'),
 });
 
 const parsed = envSchema.safeParse(process.env);
