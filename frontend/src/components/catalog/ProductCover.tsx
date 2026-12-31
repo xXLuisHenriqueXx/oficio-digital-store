@@ -148,8 +148,8 @@ export function ProductCover({ format, coverColor, size = 'md' }: ProductCoverPr
 
   const containerClass =
     size === 'lg'
-      ? 'aspect-[16/9] min-h-[240px] p-6 sm:p-8'
-      : 'aspect-[16/10] p-4';
+      ? 'aspect-video min-h-45 p-6 sm:p-8'
+      : 'aspect-16/10 p-4';
 
   return (
     <div
