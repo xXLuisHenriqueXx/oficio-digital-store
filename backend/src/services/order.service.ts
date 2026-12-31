@@ -4,6 +4,7 @@ import { prisma } from '../config/prisma';
 import { maskCpf, sanitizeCpf } from '../domain/cpf';
 import { generateOrderCode } from '../domain/orderCode';
 import { assertOrderTransition } from '../domain/orderStateMachine';
+import { safeCompareTokens } from '../domain/tokens';
 import { AppError } from '../errors/AppError';
 
 const PRODUCT_SUMMARY_SELECT = {
@@ -17,6 +18,11 @@ const PRODUCT_SUMMARY_SELECT = {
   priceCents: true,
   coverColor: true,
 } as const;
+
+const brlFormatter = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+});
 
 export interface CreateOrderInput {
   productSlug: string;
@@ -32,6 +38,12 @@ export interface ListOrdersQuery {
   limit: number;
   status?: OrderStatus;
   email?: string;
+}
+
+export interface OrderDeliveryInput {
+  code: string;
+  token: string;
+  via: 'header' | 'query';
 }
 
 export function toPublicOrder<T extends { customerDocument: string; deliveryToken?: string | null }>(
@@ -73,22 +85,53 @@ export async function createOrder(input: CreateOrderInput) {
     throw new AppError('Produto não encontrado.', 404, 'PRODUCT_NOT_FOUND');
   }
 
+  let affiliate: { id: string; code: string } | null = null;
+  const rawAffiliateCode = input.affiliateCode?.trim();
+  if (rawAffiliateCode) {
+    const normalizedCode = rawAffiliateCode.toUpperCase();
+    affiliate = await prisma.affiliate.findFirst({
+      where: { code: normalizedCode, active: true },
+      select: { id: true, code: true },
+    });
+
+    if (!affiliate) {
+      throw new AppError('Código de afiliado inválido ou inativo.', 400, 'INVALID_AFFILIATE_CODE');
+    }
+  }
+
   const code = await generateUniqueOrderCode();
-  const order = await prisma.order.create({
-    data: {
-      code,
-      productId: product.id,
-      customerName: input.customerName,
-      customerEmail: input.customerEmail.toLowerCase(),
-      customerDocument: sanitizeCpf(input.customerDocument),
-      customerPhone: input.customerPhone.replace(/\D/g, ''),
-      affiliateCode: input.affiliateCode ?? null,
-      amountCents: product.priceCents,
-      status: 'PENDING',
-    },
-    include: {
-      product: { select: PRODUCT_SUMMARY_SELECT },
-    },
+  const order = await prisma.$transaction(async (tx) => {
+    const created = await tx.order.create({
+      data: {
+        code,
+        productId: product.id,
+        customerName: input.customerName,
+        customerEmail: input.customerEmail.toLowerCase(),
+        customerDocument: sanitizeCpf(input.customerDocument),
+        customerPhone: input.customerPhone.replace(/\D/g, ''),
+        affiliateCode: affiliate?.code ?? null,
+        affiliateId: affiliate?.id ?? null,
+        amountCents: product.priceCents,
+        status: 'PENDING',
+      },
+      include: {
+        product: { select: PRODUCT_SUMMARY_SELECT },
+      },
+    });
+
+    await tx.orderEvent.create({
+      data: {
+        orderId: created.id,
+        type: 'ORDER_CREATED',
+        metadata: {
+          productSlug: product.slug,
+          amountCents: product.priceCents,
+          ...(affiliate ? { affiliateCode: affiliate.code } : {}),
+        },
+      },
+    });
+
+    return created;
   });
 
   return toPublicOrder(order);
@@ -133,8 +176,12 @@ export async function getOrderByCode(code: string) {
     where: { code },
     include: {
       product: { select: PRODUCT_SUMMARY_SELECT },
+      affiliate: { select: { code: true, name: true } },
       payments: {
         orderBy: { createdAt: 'desc' },
+      },
+      events: {
+        orderBy: { createdAt: 'asc' },
       },
     },
   });
@@ -148,6 +195,7 @@ export async function getOrderByCode(code: string) {
       ? {
           deliveryToken: order.deliveryToken,
           accessUrl: `${env.FRONTEND_URL}/acesso/${order.code}?token=${order.deliveryToken}`,
+          downloadUrl: `/api/orders/${order.code}/delivery`,
           instructions:
             'Pagamento confirmado. Use o link ou o token acima para acessar o produto digital (ambiente simulado).',
         }
@@ -187,6 +235,73 @@ export async function cancelOrder(code: string) {
       data: { status: 'CANCELED' },
     });
 
+    await tx.orderEvent.create({
+      data: {
+        orderId: order.id,
+        type: 'ORDER_CANCELED',
+        metadata: { source: 'customer' },
+      },
+    });
+
     return toPublicOrder(updatedOrder);
   });
+}
+
+export async function getOrderDeliveryFile(input: OrderDeliveryInput) {
+  const order = await prisma.order.findUnique({
+    where: { code: input.code },
+    include: {
+      product: { select: PRODUCT_SUMMARY_SELECT },
+      payments: {
+        where: { status: 'SUCCEEDED' },
+        orderBy: { paidAt: 'desc' },
+        take: 1,
+      },
+    },
+  });
+
+  if (!order) {
+    throw new AppError('Pedido não encontrado.', 404, 'ORDER_NOT_FOUND');
+  }
+
+  if (
+    order.status !== 'PAID' ||
+    !order.deliveryToken ||
+    !safeCompareTokens(order.deliveryToken, input.token)
+  ) {
+    throw new AppError('Acesso à entrega negado.', 403, 'DELIVERY_ACCESS_DENIED');
+  }
+
+  await prisma.orderEvent.create({
+    data: {
+      orderId: order.id,
+      type: 'DELIVERY_ACCESSED',
+      metadata: { via: input.via },
+    },
+  });
+
+  const paidAt = order.payments[0]?.paidAt ?? order.updatedAt;
+  const lines = [
+    'OFÍCIO DIGITAL — COMPROVANTE E ACESSO DIGITAL',
+    '=============================================',
+    '',
+    `Pedido: ${order.code}`,
+    `Produto: ${order.product.title}`,
+    `Produtor: ${order.product.creatorName}`,
+    `Formato: ${order.product.format}`,
+    `Valor pago: ${brlFormatter.format(order.amountCents / 100)}`,
+    `Confirmado em: ${paidAt.toISOString()}`,
+    `Comprador: ${order.customerName} (${order.customerEmail})`,
+    '',
+    `Token de acesso: ${order.deliveryToken}`,
+    '',
+    'Instruções de acesso (ambiente simulado):',
+    'Guarde este comprovante. Em produção, este endpoint entregaria o arquivo digital assinado ou link temporário de download.',
+    '',
+  ];
+
+  return {
+    filename: `acesso-${order.code}.txt`,
+    content: lines.join('\n'),
+  };
 }

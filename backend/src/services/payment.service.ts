@@ -87,6 +87,31 @@ export async function payOrder(input: PayOrderInput) {
         data: { status: nextOrderStatus },
       });
 
+      await tx.orderEvent.create({
+        data: {
+          orderId: order.id,
+          type: 'PAYMENT_INITIATED',
+          metadata: {
+            paymentId: payment.id,
+            method: payment.method,
+            gateway: payment.gateway,
+          },
+        },
+      });
+
+      if (charge.status === 'FAILED') {
+        await tx.orderEvent.create({
+          data: {
+            orderId: order.id,
+            type: 'PAYMENT_FAILED',
+            metadata: {
+              paymentId: payment.id,
+              reason: charge.failureReason ?? 'Pagamento recusado.',
+            },
+          },
+        });
+      }
+
       return { payment, updatedOrder };
     });
 

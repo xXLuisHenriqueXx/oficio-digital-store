@@ -126,3 +126,26 @@ export async function cancelOrder(req: Request, res: Response, next: NextFunctio
     next(err);
   }
 }
+
+export async function downloadOrderDelivery(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { code } = orderCodeParamsSchema.parse(req.params);
+    const headerToken = req.header('x-delivery-token')?.trim();
+    const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+
+    const token = headerToken || queryToken;
+    const via: 'header' | 'query' = headerToken ? 'header' : 'query';
+
+    const file = await orderService.getOrderDeliveryFile({ code, token, via });
+
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    res.status(200).send(file.content);
+  } catch (err) {
+    next(err);
+  }
+}
