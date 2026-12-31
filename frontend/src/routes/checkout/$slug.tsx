@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/contexts/AuthContext';
 import { useProduct } from '@/hooks/useProduct';
 import { formatBrl, onlyDigits } from '@/utils/format';
 
@@ -63,12 +64,13 @@ function CheckoutRoute() {
   const { ref } = Route.useSearch();
   const refSearch = ref ? { ref } : {};
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const { product, loading, notFound, error: loadError, reload } = useProduct(slug);
 
   const [customer, setCustomer] = useState<CustomerDetailsState>({
-    customerName: '',
-    customerEmail: '',
+    customerName: user?.name ?? '',
+    customerEmail: user?.email ?? '',
     customerDocument: '',
     customerPhone: '',
     affiliateCode: ref ? ref.toUpperCase() : '',
@@ -83,6 +85,15 @@ function CheckoutRoute() {
   const [submitting, setSubmitting] = useState(false);
   const [createdOrderCode, setCreatedOrderCode] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+
+  useEffect(() => {
+    if (!user) return;
+    setCustomer((prev) => ({
+      ...prev,
+      customerName: prev.customerName || user.name,
+      customerEmail: prev.customerEmail || user.email,
+    }));
+  }, [user]);
 
   useEffect(() => {
     if (ref && !customer.affiliateCode) {

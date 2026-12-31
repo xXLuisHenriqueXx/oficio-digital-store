@@ -1,17 +1,24 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Search, X } from 'lucide-react';
+import { LogOut, Search, Shield, User, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/contexts/AuthContext';
 
 export function MarketplaceHeader() {
   const navigate = useNavigate();
-  const locationSearch = useRouterState({
-    select: (state) => state.location.search as Record<string, unknown>,
+  const { user, isAuthenticated, isAdmin, isLoading, logout } = useAuth();
+  const location = useRouterState({
+    select: (state) => ({
+      pathname: state.location.pathname,
+      search: state.location.search as Record<string, unknown>,
+    }),
   });
 
-  const currentQuery = typeof locationSearch.q === 'string' ? locationSearch.q : '';
+  const currentQuery = typeof location.search.q === 'string' ? location.search.q : '';
   const activeRef =
-    typeof locationSearch.ref === 'string' && locationSearch.ref.trim()
-      ? locationSearch.ref.trim()
+    typeof location.search.ref === 'string' && location.search.ref.trim()
+      ? location.search.ref.trim()
       : undefined;
 
   const [query, setQuery] = useState(currentQuery);
@@ -43,6 +50,15 @@ export function MarketplaceHeader() {
     });
   }
 
+  function handleLogout() {
+    logout();
+    if (location.pathname.startsWith('/admin')) {
+      void navigate({ to: '/' });
+    }
+  }
+
+  const firstName = user?.name.trim().split(/\s+/)[0] ?? '';
+
   return (
     <>
       <div className="bg-[#111827] text-[#D1D5DB] text-xs">
@@ -55,7 +71,7 @@ export function MarketplaceHeader() {
       </div>
 
       <header className="sticky top-0 z-30 border-b border-border bg-card">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 md:gap-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 md:gap-5">
           <Link
             to="/"
             search={activeRef ? { ref: activeRef } : {}}
@@ -125,7 +141,7 @@ export function MarketplaceHeader() {
 
           <nav
             aria-label="Navegação principal"
-            className="order-2 md:order-3 flex items-center gap-1 shrink-0"
+            className="order-2 md:order-3 flex items-center gap-1 sm:gap-1.5 shrink-0"
           >
             <Link
               to="/"
@@ -135,7 +151,7 @@ export function MarketplaceHeader() {
                 className: 'text-muted-foreground hover:text-foreground hover:bg-secondary',
               }}
               activeOptions={{ exact: true }}
-              className="px-3 py-2 rounded-md text-sm font-medium transition-colors"
+              className="px-2.5 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors"
             >
               Catálogo
             </Link>
@@ -146,10 +162,56 @@ export function MarketplaceHeader() {
               inactiveProps={{
                 className: 'text-muted-foreground hover:text-foreground hover:bg-secondary',
               }}
-              className="px-3 py-2 rounded-md text-sm font-medium transition-colors"
+              className="px-2.5 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors"
             >
               Pedidos
             </Link>
+
+            {isAdmin && (
+              <Link
+                to="/admin"
+                search={{ tab: 'overview' }}
+                activeProps={{ className: 'text-accent-foreground bg-accent' }}
+                inactiveProps={{
+                  className: 'text-muted-foreground hover:text-foreground hover:bg-secondary',
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-md text-sm font-medium transition-colors"
+              >
+                <Shield className="w-3.5 h-3.5" strokeWidth={1.5} />
+                Admin
+              </Link>
+            )}
+
+            <span aria-hidden="true" className="hidden sm:block h-5 w-px bg-border mx-1" />
+
+            {!isLoading &&
+              (isAuthenticated && user ? (
+                <div className="flex items-center gap-2">
+                  <div className="hidden sm:flex items-center gap-1.5 px-2 py-1 text-sm text-foreground">
+                    <User className="w-3.5 h-3.5 text-muted-foreground" strokeWidth={1.5} />
+                    <span className="font-medium max-w-[110px] truncate">{firstName}</span>
+                    {isAdmin && (
+                      <Badge variant="info" className="px-1.5 py-0 text-[11px]">
+                        Admin
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleLogout}
+                    aria-label="Sair da conta"
+                  >
+                    <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span className="hidden sm:inline">Sair</span>
+                  </Button>
+                </div>
+              ) : (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/entrar">Entrar</Link>
+                </Button>
+              ))}
           </nav>
         </div>
       </header>

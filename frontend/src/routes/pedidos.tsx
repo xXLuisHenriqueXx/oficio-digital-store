@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
-import { ArrowRight, Search } from 'lucide-react';
+import { ArrowRight, LogIn, Search } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { getMyOrders } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { listOrders, type OrderListResponse, type OrderStatus } from '@/api/endpoints';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -13,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 
 const VALID_STATUSES: readonly OrderStatus[] = [
@@ -31,10 +34,13 @@ const STATUS_TABS: Array<{ value: OrderStatus | 'ALL'; label: string }> = [
   { value: 'CANCELED', label: 'Cancelados' },
 ];
 
+type OrdersScope = 'mine' | 'all';
+
 interface OrdersSearch {
   page?: number;
   status?: OrderStatus;
   email?: string;
+  scope?: OrdersScope;
 }
 
 function validateOrdersSearch(search: Record<string, unknown>): OrdersSearch {
@@ -49,10 +55,14 @@ function validateOrdersSearch(search: Record<string, unknown>): OrdersSearch {
   const rawEmail = typeof search.email === 'string' ? search.email.trim() : '';
   const email = rawEmail || undefined;
 
+  const scope: OrdersScope | undefined =
+    search.scope === 'mine' || search.scope === 'all' ? search.scope : undefined;
+
   return {
     page,
     ...(status ? { status } : {}),
     ...(email ? { email } : {}),
+    ...(scope ? { scope } : {}),
   };
 }
 
@@ -64,6 +74,9 @@ export const Route = createFileRoute('/pedidos')({
 function OrdersRoute() {
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+
+  const activeScope: OrdersScope = isAuthenticated ? (search.scope ?? 'mine') : 'all';
 
   const [lookupCode, setLookupCode] = useState('');
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -79,19 +92,30 @@ function OrdersRoute() {
 
   const loadOrders = useCallback(
     async (signal?: AbortSignal) => {
+      if (authLoading) return;
       setLoading(true);
       setError(null);
 
       try {
-        const data = await listOrders(
-          {
-            page: search.page ?? 1,
-            limit: 10,
-            status: search.status,
-            email: search.email,
-          },
-          signal,
-        );
+        const data =
+          activeScope === 'mine' && isAuthenticated
+            ? await getMyOrders(
+                {
+                  page: search.page ?? 1,
+                  limit: 10,
+                  status: search.status,
+                },
+                signal,
+              )
+            : await listOrders(
+                {
+                  page: search.page ?? 1,
+                  limit: 10,
+                  status: search.status,
+                  email: search.email,
+                },
+                signal,
+              );
         setResult(data);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -102,7 +126,7 @@ function OrdersRoute() {
         }
       }
     },
-    [search.email, search.page, search.status],
+    [activeScope, authLoading, isAuthenticated, search.email, search.page, search.status],
   );
 
   useEffect(() => {
@@ -110,6 +134,18 @@ function OrdersRoute() {
     void loadOrders(controller.signal);
     return () => controller.abort();
   }, [loadOrders]);
+
+  function handleScopeChange(nextScope: string) {
+    const scope = nextScope === 'mine' ? 'mine' : 'all';
+    void navigate({
+      to: '/pedidos',
+      search: {
+        page: 1,
+        scope,
+        ...(search.status ? { status: search.status } : {}),
+      },
+    });
+  }
 
   function handleLookupSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -129,8 +165,9 @@ function OrdersRoute() {
       to: '/pedidos',
       search: {
         page: 1,
+        ...(isAuthenticated ? { scope: activeScope } : {}),
         ...(nextStatus !== 'ALL' ? { status: nextStatus } : {}),
-        ...(search.email ? { email: search.email } : {}),
+        ...(activeScope === 'all' && search.email ? { email: search.email } : {}),
       },
     });
   }
@@ -143,6 +180,7 @@ function OrdersRoute() {
       to: '/pedidos',
       search: {
         page: 1,
+        ...(isAuthenticated ? { scope: 'all' } : {}),
         ...(search.status ? { status: search.status } : {}),
         ...(trimmedEmail ? { email: trimmedEmail } : {}),
       },
@@ -153,7 +191,10 @@ function OrdersRoute() {
     setEmailFilter('');
     void navigate({
       to: '/pedidos',
-      search: { page: 1 },
+      search: {
+        page: 1,
+        ...(isAuthenticated ? { scope: activeScope } : {}),
+      },
     });
   }
 
@@ -162,57 +203,89 @@ function OrdersRoute() {
       to: '/pedidos',
       search: {
         page: nextPage,
+        ...(isAuthenticated ? { scope: activeScope } : {}),
         ...(search.status ? { status: search.status } : {}),
-        ...(search.email ? { email: search.email } : {}),
+        ...(activeScope === 'all' && search.email ? { email: search.email } : {}),
       },
     });
   }
 
   const activeStatus: OrderStatus | 'ALL' = search.status ?? 'ALL';
-  const hasActiveFilters = Boolean(search.status || search.email);
+  const hasActiveFilters = Boolean(search.status || (activeScope === 'all' && search.email));
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Pedidos"
-        subtitle="Consulte um pedido pelo código ou filtre o histórico de compras."
-      />
+        title={activeScope === 'mine' ? 'Minhas compras' : 'Pedidos'}
+        subtitle={
+          activeScope === 'mine'
+            ? 'Pedidos vinculados à sua conta, ordenados do mais recente ao mais antigo.'
+            : 'Consulte um pedido pelo código ou filtre o histórico de compras.'
+        }
+      >
+        {isAuthenticated ? (
+          <Tabs value={activeScope} onValueChange={handleScopeChange}>
+            <TabsList>
+              <TabsTrigger value="mine">Minhas compras</TabsTrigger>
+              <TabsTrigger value="all">Consultar todos / por código</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        ) : (
+          !authLoading && (
+            <div className="rounded-lg border border-border bg-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+              <span>
+                Entre na sua conta para acompanhar rapidamente as compras vinculadas ao seu perfil.
+              </span>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/entrar" search={{ redirect: '/pedidos' }}>
+                  <LogIn className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  Entrar
+                </Link>
+              </Button>
+            </div>
+          )
+        )}
+      </PageHeader>
 
       <Card>
         <CardContent className="p-4 sm:p-5 space-y-4">
-          <form onSubmit={handleLookupSubmit} noValidate className="space-y-1.5">
-            <Label htmlFor="order-code-lookup" className="text-xs text-muted-foreground">
-              Consultar pedido por código
-            </Label>
-            <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-start">
-              <div className="flex-1 space-y-1">
-                <Input
-                  id="order-code-lookup"
-                  type="text"
-                  placeholder="Ex.: OF-7K2M9P"
-                  value={lookupCode}
-                  onChange={(e) => {
-                    setLookupCode(e.target.value.toUpperCase());
-                    if (lookupError) setLookupError(null);
-                  }}
-                  aria-invalid={Boolean(lookupError)}
-                  aria-describedby={lookupError ? 'order-code-lookup-error' : undefined}
-                  className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
-                />
-                {lookupError && (
-                  <p id="order-code-lookup-error" className="text-xs text-red-700">
-                    {lookupError}
-                  </p>
-                )}
-              </div>
-              <Button type="submit" className="shrink-0">
-                <Search className="w-4 h-4" strokeWidth={1.5} />
-                Abrir pedido
-              </Button>
-            </div>
-          </form>
+          {activeScope === 'all' && (
+            <>
+              <form onSubmit={handleLookupSubmit} noValidate className="space-y-1.5">
+                <Label htmlFor="order-code-lookup" className="text-xs text-muted-foreground">
+                  Consultar pedido por código
+                </Label>
+                <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-start">
+                  <div className="flex-1 space-y-1">
+                    <Input
+                      id="order-code-lookup"
+                      type="text"
+                      placeholder="Ex.: OF-7K2M9P"
+                      value={lookupCode}
+                      onChange={(e) => {
+                        setLookupCode(e.target.value.toUpperCase());
+                        if (lookupError) setLookupError(null);
+                      }}
+                      aria-invalid={Boolean(lookupError)}
+                      aria-describedby={lookupError ? 'order-code-lookup-error' : undefined}
+                      className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
+                    />
+                    {lookupError && (
+                      <p id="order-code-lookup-error" className="text-xs text-red-700">
+                        {lookupError}
+                      </p>
+                    )}
+                  </div>
+                  <Button type="submit" className="shrink-0">
+                    <Search className="w-4 h-4" strokeWidth={1.5} />
+                    Abrir pedido
+                  </Button>
+                </div>
+              </form>
 
-          <Separator />
+              <Separator />
+            </>
+          )}
 
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div
@@ -242,41 +315,49 @@ function OrdersRoute() {
               })}
             </div>
 
-            <form
-              onSubmit={handleEmailFilterSubmit}
-              className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:min-w-[340px]"
-            >
-              <Label htmlFor="filter-email" className="sr-only">
-                Filtrar por e-mail
-              </Label>
-              <Input
-                id="filter-email"
-                type="email"
-                placeholder="Filtrar por e-mail..."
-                value={emailFilter}
-                onChange={(e) => setEmailFilter(e.target.value)}
-                className="flex-1"
-              />
-              <Button type="submit" variant="outline" className="shrink-0">
-                Aplicar
-              </Button>
-              {hasActiveFilters && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleResetFilters}
-                  className="shrink-0"
-                >
-                  Limpar
+            {activeScope === 'all' ? (
+              <form
+                onSubmit={handleEmailFilterSubmit}
+                className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:min-w-[340px]"
+              >
+                <Label htmlFor="filter-email" className="sr-only">
+                  Filtrar por e-mail
+                </Label>
+                <Input
+                  id="filter-email"
+                  type="email"
+                  placeholder="Filtrar por e-mail..."
+                  value={emailFilter}
+                  onChange={(e) => setEmailFilter(e.target.value)}
+                  className="flex-1"
+                />
+                <Button type="submit" variant="outline" className="shrink-0">
+                  Aplicar
                 </Button>
-              )}
-            </form>
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetFilters}
+                    className="shrink-0"
+                  >
+                    Limpar
+                  </Button>
+                )}
+              </form>
+            ) : (
+              hasActiveFilters && (
+                <Button type="button" variant="ghost" size="sm" onClick={handleResetFilters}>
+                  Limpar filtro
+                </Button>
+              )
+            )}
           </div>
         </CardContent>
       </Card>
 
-      {loading && (
+      {(loading || authLoading) && (
         <Card aria-label="Carregando lista de pedidos">
           <CardContent className="p-0 divide-y divide-border">
             {Array.from({ length: 4 }).map((_, index) => (
@@ -292,7 +373,7 @@ function OrdersRoute() {
         </Card>
       )}
 
-      {!loading && error && (
+      {!loading && !authLoading && error && (
         <ErrorState
           title="Falha ao listar pedidos"
           description={error}
@@ -300,13 +381,15 @@ function OrdersRoute() {
         />
       )}
 
-      {!loading && !error && result && result.data.length === 0 && (
+      {!loading && !authLoading && !error && result && result.data.length === 0 && (
         <EmptyState
           title="Nenhum pedido encontrado"
           description={
             hasActiveFilters
               ? 'Nenhum pedido corresponde aos filtros informados.'
-              : 'Ainda não há pedidos registrados.'
+              : activeScope === 'mine'
+                ? 'Você ainda não realizou compras conectado a esta conta.'
+                : 'Ainda não há pedidos registrados.'
           }
           action={
             hasActiveFilters ? (
@@ -325,7 +408,7 @@ function OrdersRoute() {
         />
       )}
 
-      {!loading && !error && result && result.data.length > 0 && (
+      {!loading && !authLoading && !error && result && result.data.length > 0 && (
         <OrdersList
           orders={result.data}
           pagination={result.pagination}
