@@ -28,6 +28,21 @@ enum PaymentStatus {
   CANCELED
 }
 
+enum OrderEventType {
+  ORDER_CREATED
+  PAYMENT_INITIATED
+  WEBHOOK_RECEIVED
+  PAYMENT_SUCCEEDED
+  PAYMENT_FAILED
+  ORDER_CANCELED
+  DELIVERY_ACCESSED
+}
+
+enum CommissionStatus {
+  CONFIRMED
+  REVERSED
+}
+
 model Product {
   id          String   @id @default(uuid())
   slug        String   @unique
@@ -48,6 +63,22 @@ model Product {
   @@map("products")
 }
 
+model Affiliate {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  name          String
+  email         String   @unique
+  commissionBps Int      @map("commission_bps")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  orders      Order[]
+  commissions AffiliateCommission[]
+
+  @@map("affiliates")
+}
+
 model Order {
   id               String      @id @default(uuid())
   code             String      @unique
@@ -57,18 +88,52 @@ model Order {
   customerDocument String      @map("customer_document")
   customerPhone    String      @map("customer_phone")
   affiliateCode    String?     @map("affiliate_code")
+  affiliateId      String?     @map("affiliate_id")
   amountCents      Int         @map("amount_cents")
   status           OrderStatus @default(PENDING)
   deliveryToken    String?     @map("delivery_token")
   createdAt        DateTime    @default(now()) @map("created_at")
   updatedAt        DateTime    @updatedAt @map("updated_at")
 
-  product  Product   @relation(fields: [productId], references: [id])
-  payments Payment[]
+  product    Product              @relation(fields: [productId], references: [id])
+  affiliate  Affiliate?           @relation(fields: [affiliateId], references: [id])
+  payments   Payment[]
+  events     OrderEvent[]
+  commission AffiliateCommission?
 
   @@index([productId])
+  @@index([affiliateId])
   @@index([status])
   @@map("orders")
+}
+
+model OrderEvent {
+  id        String         @id @default(uuid())
+  orderId   String         @map("order_id")
+  type      OrderEventType
+  metadata  Json?
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_events")
+}
+
+model AffiliateCommission {
+  id            String           @id @default(uuid())
+  orderId       String           @unique @map("order_id")
+  affiliateId   String           @map("affiliate_id")
+  amountCents   Int              @map("amount_cents")
+  commissionBps Int              @map("commission_bps")
+  status        CommissionStatus @default(CONFIRMED)
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  order     Order     @relation(fields: [orderId], references: [id])
+  affiliate Affiliate @relation(fields: [affiliateId], references: [id])
+
+  @@index([affiliateId])
+  @@map("affiliate_commissions")
 }
 
 model Payment {
