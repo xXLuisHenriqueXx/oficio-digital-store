@@ -17,7 +17,7 @@ export function TableHeader({ className, ...props }: React.ComponentProps<'thead
   return (
     <thead
       data-slot="table-header"
-      className={cn('border-b border-border bg-background', className)}
+      className={cn('border-b border-border bg-[#F9FAFB]', className)}
       {...props}
     />
   );
@@ -27,7 +27,7 @@ export function TableBody({ className, ...props }: React.ComponentProps<'tbody'>
   return (
     <tbody
       data-slot="table-body"
-      className={cn('divide-y divide-[#F0EDE6]', className)}
+      className={cn('divide-y divide-border', className)}
       {...props}
     />
   );
@@ -37,7 +37,7 @@ export function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
   return (
     <tr
       data-slot="table-row"
-      className={cn('transition-colors hover:bg-background/70', className)}
+      className={cn('transition-colors hover:bg-[#F9FAFB]', className)}
       {...props}
     />
   );
